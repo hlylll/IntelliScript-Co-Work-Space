@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能编剧协作空间</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">智能编剧协作空间</div>
+        <div class="nav-links">
+            <a href="#" class="nav-link">首页</a>
+            <a href="#features" class="nav-link">功能</a>
+            <a href="/login" class="btn btn-primary nav-btn">登录</a>
+        </div>
+    </nav>
+    
+    <div class="hero">
+        <div class="hero-content">
+            <h1>智能编剧协作空间</h1>
+            <p>释放创意灵感，与AI共同创作精彩剧本</p>
+            <div class="hero-buttons">
+                <a href="/login" class="btn btn-primary">立即登录</a>
+                <a href="#features" class="btn btn-secondary">了解更多</a>
+            </div>
+        </div>
+    </div>
+    
+    <section id="features" class="features">
+        <h2>核心功能</h2>
+        <div class="feature-cards">
+            <div class="card">
+                <div class="card-icon">✍️</div>
+                <h3>智能剧本编辑器</h3>
+                <p>专业的剧本编辑界面，支持标准剧本格式</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🤖</div>
+                <h3>AI创作辅助</h3>
+                <p>智能剧情建议，激发创作灵感</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">👥</div>
+                <h3>多人协作</h3>
+                <p>实时协作编辑，团队共创精彩故事</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">📁</div>
+                <h3>剧本管理</h3>
+                <p>便捷的剧本管理，随时查看和编辑</p>
+            </div>
+        </div>
+    </section>
+    
+    <footer>
+        <p>&copy; 2024 智能编剧协作空间 | 让创作更轻松</p>
+    </footer>
+</body>
+</html>
