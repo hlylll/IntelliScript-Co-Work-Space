@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的剧本 - 智能编剧协作空间</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body {% if scripts and scripts|length > 0 %}class="theme-{{ scripts[0].genre | replace('武侠', 'wuxia') | replace('科幻', 'scifi') | replace('悬疑', 'mystery') | replace('现代言情', 'modern-romance') | replace('历史', 'historical') | replace('奇幻', 'fantasy') | replace('都市', 'urban') }} {{ scripts[0].genre | replace('武侠', 'wuxia') | replace('科幻', 'scifi') | replace('悬疑', 'mystery') | replace('现代言情', 'modern-romance') | replace('历史', 'historical') | replace('奇幻', 'fantasy') | replace('都市', 'urban') }}-bg"{% endif %}>
+    <nav class="navbar">
+        <div class="nav-brand">智能编剧协作空间</div>
+        <div class="nav-links">
+            <span>欢迎, {{ user }}</span>
+            <a href="/logout" class="logout-btn">退出登录</a>
+        </div>
+    </nav>
+    
+    <div class="dashboard">
+        <header class="dashboard-header">
+            <h1>我的剧本</h1>
+            <button class="btn btn-primary" onclick="createNewScript()">+ 新建剧本</button>
+        </header>
+        
+        <div class="script-grid">
+            {% for script in scripts %}
+            {% set genre_class = script.genre | replace('武侠', 'wuxia') | replace('科幻', 'scifi') | replace('悬疑', 'mystery') | replace('现代言情', 'modern-romance') | replace('历史', 'historical') | replace('奇幻', 'fantasy') | replace('都市', 'urban') %}
+            {% set bg_image = {
+                'wuxia': '/static/images/wuxia.jpg',
+                'scifi': '/static/images/scifi.jpg',
+                'mystery': '/static/images/mystery.jpg',
+                'modern-romance': '/static/images/modern-romance.jpg',
+                'historical': '/static/images/historical.jpg',
+                'fantasy': '/static/images/fantasy.jpg',
+                'urban': '/static/images/urban.jpg'
+            }[genre_class] %}
+            <div class="script-card" style="background: url('{{ bg_image }}') center/cover;" onclick="openScript('{{ script.id }}', '{{ genre_class }}')">
+                <div class="script-card-overlay"></div>
+                <div class="script-card-content">
+                    <div class="script-header">
+                        <span class="status-badge {{ script.status }}">{{ script.status }}</span>
+                        <span class="genre-tag">{{ script.genre }}</span>
+                    </div>
+                    <h3>{{ script.title }}</h3>
+                    <p class="author">作者: {{ script.author }}</p>
+                    <div class="script-meta">
+                        <span>{{ script.created_at }}</span>
+                        <span>{{ script.word_count }} 字</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <script>
+        function openScript(id, genre) {
+            localStorage.setItem('currentGenre', genre);
+            window.location.href = `/script/${id}`;
+        }
+        
+        function createNewScript() {
+            alert('新建剧本功能即将上线！');
+        }
+    </script>
+</body>
+</html>
