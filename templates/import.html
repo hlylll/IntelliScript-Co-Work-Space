@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导入小说 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 260px;
+            min-width: 260px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            color: white;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed {
+            width: 70px;
+            min-width: 70px;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar.collapsed .sidebar-header {
+            padding: 1rem;
+            justify-content: center;
+        }
+
+        .sidebar-logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-logo svg {
+            width: 20px;
+            height: 20px;
+            fill: white;
+        }
+
+        .sidebar-brand {
+            font-size: 1.1rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-brand {
+            display: none;
+        }
+
+        .collapse-btn {
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            background: #f59e0b;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .collapse-btn:hover {
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        .collapse-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: white;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar.collapsed .collapse-btn svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 0;
+        }
+
+        .sidebar-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .sidebar-section-title {
+            padding: 0.5rem 1.5rem;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-section-title {
+            text-align: center;
+            padding: 0.5rem 0.5rem;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.5rem;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-item {
+            padding: 0.75rem;
+            justify-content: center;
+        }
+
+        .sidebar-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .sidebar-item.active {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+            border-right: 3px solid #f59e0b;
+        }
+
+        .sidebar.collapsed .sidebar-item.active {
+            border-right: none;
+            border-left: 3px solid #f59e0b;
+        }
+
+        .sidebar-item-icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-item-text {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar.collapsed .sidebar-item-text {
+            display: none;
+        }
+
+        .sidebar-user {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar.collapsed .sidebar-user {
+            padding: 1rem;
+            justify-content: center;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .user-info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .user-info {
+            display: none;
+        }
+
+        .user-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-role {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .topbar {
+            background: white;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .topbar-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .help-icon {
+            width: 24px;
+            height: 24px;
+            background: #f1f5f9;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: help;
+            position: relative;
+            font-size: 0.8rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .help-icon:hover .tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .tooltip {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background: #1e293b;
+            color: white;
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease;
+            z-index: 100;
+            margin-top: 0.5rem;
+        }
+
+        .tooltip::before {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-bottom-color: #1e293b;
+        }
+
+        .content-area {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        }
+
+        /* 表单容器 */
+        .form-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            text-align: center;
+            background: white;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: #f59e0b;
+            background: #fffbeb;
+        }
+
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+        }
+
+        .upload-icon svg {
+            width: 32px;
+            height: 32px;
+            fill: white;
+        }
+
+        .upload-text {
+            font-size: 1.1rem;
+            color: #475569;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        /* 已上传文件 */
+        .uploaded-file {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 12px;
+            margin-top: 1rem;
+        }
+
+        .file-icon {
+            width: 48px;
+            height: 48px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .file-icon svg {
+            width: 24px;
+            height: 24px;
+            fill: #64748b;
+        }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .file-size {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .file-delete {
+            width: 32px;
+            height: 32px;
+            background: #fee2e2;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .file-delete:hover {
+            background: #fecaca;
+        }
+
+        .file-delete svg {
+            width: 16px;
+            height: 16px;
+            fill: #dc2626;
+        }
+
+        /* 表单卡片 */
+        .form-card {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            margin-bottom: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #475569;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-label .required {
+            color: #dc2626;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.1);
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            background: white;
+            cursor: pointer;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .form-textarea:focus {
+            outline: none;
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.1);
+        }
+
+        .inline-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .inline-group .form-group {
+            flex: 1;
+        }
+
+        .custom-type-input {
+            display: none;
+            margin-top: 0.5rem;
+        }
+
+        .custom-type-input.show {
+            display: block;
+        }
+
+        /* 标签输入 */
+        .tags-input-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: white;
+            min-height: 48px;
+            cursor: text;
+        }
+
+        .tags-input-container:focus-within {
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.1);
+        }
+
+        .tag {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.35rem 0.75rem;
+            background: #fef3c7;
+            color: #92400e;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .tag-remove {
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: background 0.2s ease;
+        }
+
+        .tag-remove:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .tag-input {
+            flex: 1;
+            min-width: 100px;
+            border: none;
+            outline: none;
+            font-size: 0.95rem;
+            padding: 0.25rem;
+        }
+
+        /* 复选框设置 */
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .checkbox-item:hover {
+            background: #f1f5f9;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: #f59e0b;
+            cursor: pointer;
+        }
+
+        .checkbox-content {
+            flex: 1;
+        }
+
+        .checkbox-label {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .checkbox-desc {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-top: 0.15rem;
+        }
+
+        /* 单选框设置 */
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .radio-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .radio-item:hover {
+            background: #f1f5f9;
+        }
+
+        .radio-item input[type="radio"] {
+            width: 20px;
+            height: 20px;
+            accent-color: #f59e0b;
+            cursor: pointer;
+            margin-top: 0.1rem;
+        }
+
+        .radio-content {
+            flex: 1;
+        }
+
+        .radio-label {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .radio-desc {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-top: 0.15rem;
+        }
+
+        .sub-select {
+            margin-top: 0.75rem;
+            display: none;
+        }
+
+        .sub-select.show {
+            display: block;
+        }
+
+        /* 操作按钮 */
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-primary:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .btn-secondary:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* 最近导入记录 */
+        .recent-imports {
+            margin-top: 2rem;
+        }
+
+        .recent-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+        }
+
+        .recent-icon {
+            width: 40px;
+            height: 40px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .recent-icon svg {
+            width: 20px;
+            height: 20px;
+            fill: #64748b;
+        }
+
+        .recent-info {
+            flex: 1;
+        }
+
+        .recent-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .recent-time {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .recent-status {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-processing {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        /* 错误提示 */
+        .error-message {
+            color: #dc2626;
+            font-size: 0.8rem;
+            margin-top: 0.35rem;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .form-group.error .form-input,
+        .form-group.error .form-select {
+            border-color: #dc2626;
+        }
+
+        /* Toast 提示 */
+        .toast {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transform: translateX(120%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast.success {
+            border-left: 4px solid #22c55e;
+        }
+
+        .toast.error {
+            border-left: 4px solid #dc2626;
+        }
+
+        .toast-icon {
+            width: 24px;
+            height: 24px;
+        }
+
+        .toast.success .toast-icon {
+            fill: #22c55e;
+        }
+
+        .toast.error .toast-icon {
+            fill: #dc2626;
+        }
+
+        .toast-message {
+            font-size: 0.95rem;
+            color: #1e293b;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 100;
+                transform: translateX(-100%);
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            .topbar {
+                padding: 1rem;
+            }
+
+            .content-area {
+                padding: 1rem;
+            }
+
+            .inline-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+        <div class="collapse-btn" onclick="toggleSidebar()">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+            </svg>
+        </div>
+
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z"/>
+                    <path d="M2 17L12 22L22 17"/>
+                    <path d="M2 12L12 17L22 12"/>
+                </svg>
+            </div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+
+        <div class="sidebar-content">
+            <!-- 功能区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item" onclick="navigateTo('/dashboard')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    <span class="sidebar-item-text">我的合集</span>
+                </div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/>
+                    </svg>
+                    <span class="sidebar-item-text">导入小说</span>
+                </div>
+                <div class="sidebar-item" onclick="navigateTo('/ai-convert')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                    </svg>
+                    <span class="sidebar-item-text">AI转换</span>
+                </div>
+                <div class="sidebar-item" onclick="navigateTo('/advisor')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/>
+                    </svg>
+                    <span class="sidebar-item-text">编剧顾问</span>
+                </div>
+            </div>
+
+            <!-- 工具区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item" onclick="navigateTo('/story-visualization')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
+                    </svg>
+                    <span class="sidebar-item-text">故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="navigateTo('/task-list')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    <span class="sidebar-item-text">任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="navigateTo('/cloud-sync')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+                    </svg>
+                    <span class="sidebar-item-text">云端同步</span>
+                </div>
+            </div>
+
+            <!-- 设置区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="navigateTo('/preferences')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </svg>
+                    <span class="sidebar-item-text">偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="navigateTo('/help-center')">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>
+                    </svg>
+                    <span class="sidebar-item-text">帮助中心</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="user-avatar">D</div>
+            <div class="user-info">
+                <div class="user-name">demo</div>
+                <div class="user-role">创作者</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <header class="topbar">
+            <h1 class="topbar-title">
+                导入小说
+                <div class="help-icon">
+                    ?
+                    <div class="tooltip">支持 .txt, .docx, .pdf, .epub 格式，最大20MB</div>
+                </div>
+            </h1>
+        </header>
+
+        <div class="content-area">
+            <div class="form-container">
+                <!-- 文件上传区域 -->
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept=".txt,.docx,.pdf,.epub">
+                    <div class="upload-icon">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+                        </svg>
+                    </div>
+                    <div class="upload-text">拖拽或点击上传文件</div>
+                    <div class="upload-hint">支持 .txt, .docx, .pdf, .epub 格式，最大 20MB</div>
+                    <div id="uploadedFile" class="uploaded-file" style="display: none;">
+                        <div class="file-icon">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <div class="file-info">
+                            <div class="file-name" id="fileName"></div>
+                            <div class="file-size" id="fileSize"></div>
+                        </div>
+                        <div class="file-delete" onclick="deleteFile(event)">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 小说基本信息 -->
+                <div class="form-card">
+                    <h3 class="card-title">小说基本信息</h3>
+                    
+                    <div class="form-group" id="nameGroup">
+                        <label class="form-label">小说名称 <span class="required">*</span></label>
+                        <input type="text" class="form-input" id="novelName" placeholder="请输入小说名称">
+                        <div class="error-message" id="nameError">请输入小说名称</div>
+                    </div>
+
+                    <div class="inline-group">
+                        <div class="form-group">
+                            <label class="form-label">作者</label>
+                            <input type="text" class="form-input" id="author" placeholder="未知" value="未知">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">小说类型</label>
+                            <select class="form-select" id="novelType" onchange="handleTypeChange()">
+                                <option value="武侠">武侠</option>
+                                <option value="科幻">科幻</option>
+                                <option value="悬疑">悬疑</option>
+                                <option value="言情">言情</option>
+                                <option value="历史">历史</option>
+                                <option value="都市">都市</option>
+                                <option value="其他">其他</option>
+                            </select>
+                            <input type="text" class="form-input custom-type-input" id="customType" placeholder="请输入自定义类型">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">标签</label>
+                        <div class="tags-input-container" id="tagsContainer">
+                            <input type="text" class="tag-input" id="tagInput" placeholder="输入标签后按回车添加">
+                        </div>
+                        <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.35rem;">多个标签用逗号分隔</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">简介</label>
+                        <textarea class="form-textarea" id="description" placeholder="请输入小说简介（选填）"></textarea>
+                    </div>
+                </div>
+
+                <!-- 转换设置 -->
+                <div class="form-card">
+                    <h3 class="card-title">转换设置</h3>
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="autoChapters" checked>
+                            <div class="checkbox-content">
+                                <div class="checkbox-label">自动识别章节和角色</div>
+                                <div class="checkbox-desc">AI自动分析小说结构，识别章节标题和出场人物</div>
+                            </div>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="preserveStyle" checked>
+                            <div class="checkbox-content">
+                                <div class="checkbox-label">生成剧本时保留原文风格</div>
+                                <div class="checkbox-desc">保留原著的叙述风格和对话特点</div>
+                            </div>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="detailedScenes">
+                            <div class="checkbox-content">
+                                <div class="checkbox-label">生成详细场景描述</div>
+                                <div class="checkbox-desc">为每个场景添加详细的时间、地点、环境描写</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 归属合集 -->
+                <div class="form-card">
+                    <h3 class="card-title">归属合集</h3>
+                    <div class="radio-group">
+                        <label class="radio-item">
+                            <input type="radio" name="collection" value="auto" checked onchange="handleCollectionChange()">
+                            <div class="radio-content">
+                                <div class="radio-label">自动分类到对应合集</div>
+                                <div class="radio-desc">根据上面选择的类型，自动匹配同名合集，若无则创建新合集</div>
+                            </div>
+                        </label>
+                        <label class="radio-item">
+                            <input type="radio" name="collection" value="existing" onchange="handleCollectionChange()">
+                            <div class="radio-content">
+                                <div class="radio-label">添加到已有合集</div>
+                                <div class="radio-desc">从现有合集列表中选择</div>
+                                <div class="sub-select" id="existingSelect">
+                                    <select class="form-select" style="margin-top: 0.5rem;">
+                                        <option value="">请选择合集</option>
+                                        <option value="武侠">武侠</option>
+                                        <option value="科幻">科幻</option>
+                                        <option value="悬疑">悬疑</option>
+                                        <option value="言情">言情</option>
+                                        <option value="历史">历史</option>
+                                        <option value="都市">都市</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="radio-item">
+                            <input type="radio" name="collection" value="new" onchange="handleCollectionChange()">
+                            <div class="radio-content">
+                                <div class="radio-label">创建新合集</div>
+                                <div class="radio-desc">输入新合集名称</div>
+                                <div class="sub-select" id="newSelect">
+                                    <input type="text" class="form-input" id="newCollectionName" placeholder="请输入新合集名称" style="margin-top: 0.5rem;">
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="cancelImport()">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                        </svg>
+                        取消
+                    </button>
+                    <button type="button" class="btn btn-primary" id="submitBtn" onclick="submitImport()">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                        </svg>
+                        开始转换
+                    </button>
+                </div>
+
+                <!-- 最近导入记录 -->
+                <div class="recent-imports">
+                    <h3 class="card-title">最近导入记录</h3>
+                    <div class="recent-item">
+                        <div class="recent-icon">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <div class="recent-info">
+                            <div class="recent-name">射雕英雄传</div>
+                            <div class="recent-time">2小时前</div>
+                        </div>
+                        <span class="recent-status status-success">已完成</span>
+                    </div>
+                    <div class="recent-item">
+                        <div class="recent-icon">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <div class="recent-info">
+                            <div class="recent-name">三体</div>
+                            <div class="recent-time">5小时前</div>
+                        </div>
+                        <span class="recent-status status-processing">转换中</span>
+                    </div>
+                    <div class="recent-item">
+                        <div class="recent-icon">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <div class="recent-info">
+                            <div class="recent-name">福尔摩斯探案集</div>
+                            <div class="recent-time">昨天</div>
+                        </div>
+                        <span class="recent-status status-success">已完成</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast 提示 -->
+    <div class="toast" id="toast">
+        <svg class="toast-icon" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+        </svg>
+        <span class="toast-message" id="toastMessage"></span>
+    </div>
+
+    <script>
+        // 全局变量
+        let selectedFile = null;
+        let tags = [];
+
+        // 侧边栏折叠
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('collapsed');
+        }
+
+        // 导航
+        function navigateTo(url) {
+            window.location.href = url;
+        }
+
+        // 文件上传区域交互
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('click', function() {
+            fileInput.click();
+        });
+
+        uploadArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', function() {
+            if (fileInput.files.length > 0) {
+                handleFileSelect(fileInput.files[0]);
+            }
+        });
+
+        // 处理文件选择
+        function handleFileSelect(file) {
+            // 验证文件类型
+            const allowedTypes = ['.txt', '.docx', '.pdf', '.epub'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            
+            if (!allowedTypes.includes(fileExt)) {
+                showToast('不支持的文件格式，请上传 .txt, .docx, .pdf, .epub 文件', 'error');
+                return;
+            }
+
+            // 验证文件大小 (20MB)
+            const maxSize = 20 * 1024 * 1024;
+            if (file.size > maxSize) {
+                showToast('文件大小超过限制，最大支持 20MB', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            
+            // 显示已上传文件
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('uploadedFile').style.display = 'flex';
+            
+            // 隐藏上传提示
+            uploadArea.querySelector('.upload-icon').style.display = 'none';
+            uploadArea.querySelector('.upload-text').style.display = 'none';
+            uploadArea.querySelector('.upload-hint').style.display = 'none';
+            
+            console.log('已选择文件:', {
+                name: file.name,
+                size: file.size,
+                type: file.type
+            });
+        }
+
+        // 删除文件
+        function deleteFile(e) {
+            e.stopPropagation();
+            selectedFile = null;
+            fileInput.value = '';
+            
+            document.getElementById('uploadedFile').style.display = 'none';
+            
+            // 显示上传提示
+            uploadArea.querySelector('.upload-icon').style.display = 'flex';
+            uploadArea.querySelector('.upload-text').style.display = 'block';
+            uploadArea.querySelector('.upload-hint').style.display = 'block';
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        // 类型选择变化
+        function handleTypeChange() {
+            const type = document.getElementById('novelType').value;
+            const customInput = document.getElementById('customType');
+            
+            if (type === '其他') {
+                customInput.classList.add('show');
+            } else {
+                customInput.classList.remove('show');
+            }
+        }
+
+        // 合集选择变化
+        function handleCollectionChange() {
+            const selected = document.querySelector('input[name="collection"]:checked').value;
+            const existingSelect = document.getElementById('existingSelect');
+            const newSelect = document.getElementById('newSelect');
+            
+            existingSelect.classList.remove('show');
+            newSelect.classList.remove('show');
+            
+            if (selected === 'existing') {
+                existingSelect.classList.add('show');
+            } else if (selected === 'new') {
+                newSelect.classList.add('show');
+            }
+        }
+
+        // 标签输入处理
+        const tagInput = document.getElementById('tagInput');
+        const tagsContainer = document.getElementById('tagsContainer');
+
+        tagInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                const value = tagInput.value.trim().replace(',', '');
+                
+                if (value && !tags.includes(value)) {
+                    tags.push(value);
+                    renderTags();
+                }
+                
+                tagInput.value = '';
+            } else if (e.key === 'Backspace' && !tagInput.value && tags.length > 0) {
+                tags.pop();
+                renderTags();
+            }
+        });
+
+        tagsContainer.addEventListener('click', function() {
+            tagInput.focus();
+        });
+
+        function renderTags() {
+            // 清除现有标签（保留输入框）
+            const existingTags = tagsContainer.querySelectorAll('.tag');
+            existingTags.forEach(tag => tag.remove());
+            
+            // 渲染标签
+            tags.forEach((tag, index) => {
+                const tagEl = document.createElement('span');
+                tagEl.className = 'tag';
+                tagEl.innerHTML = `
+                    ${tag}
+                    <span class="tag-remove" onclick="removeTag(${index})">&times;</span>
+                `;
+                tagsContainer.insertBefore(tagEl, tagInput);
+            });
+        }
+
+        function removeTag(index) {
+            tags.splice(index, 1);
+            renderTags();
+        }
+
+        // 表单验证
+        function validateForm() {
+            let isValid = true;
+            
+            // 验证文件
+            if (!selectedFile) {
+                showToast('请上传小说文件', 'error');
+                isValid = false;
+            }
+            
+            // 验证小说名称
+            const nameInput = document.getElementById('novelName');
+            const nameGroup = document.getElementById('nameGroup');
+            const nameError = document.getElementById('nameError');
+            
+            if (!nameInput.value.trim()) {
+                nameGroup.classList.add('error');
+                nameError.classList.add('show');
+                isValid = false;
+            } else {
+                nameGroup.classList.remove('error');
+                nameError.classList.remove('show');
+            }
+            
+            return isValid;
+        }
+
+        // 提交表单
+        async function submitImport() {
+            if (!validateForm()) {
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            const originalText = submitBtn.innerHTML;
+            
+            // 显示 loading 状态
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `
+                <svg class="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" stroke-dasharray="50" stroke-dashoffset="20"/>
+                </svg>
+                提交中...
+            `;
+
+            // 收集表单数据
+            const formData = {
+                file: {
+                    name: selectedFile.name,
+                    size: selectedFile.size,
+                    type: selectedFile.type
+                },
+                novelName: document.getElementById('novelName').value.trim(),
+                author: document.getElementById('author').value.trim() || '未知',
+                type: document.getElementById('novelType').value === '其他' 
+                    ? document.getElementById('customType').value.trim() 
+                    : document.getElementById('novelType').value,
+                tags: tags,
+                description: document.getElementById('description').value.trim(),
+                settings: {
+                    autoChapters: document.getElementById('autoChapters').checked,
+                    preserveStyle: document.getElementById('preserveStyle').checked,
+                    detailedScenes: document.getElementById('detailedScenes').checked
+                },
+                collection: document.querySelector('input[name="collection"]:checked').value
+            };
+
+            console.log('提交表单数据:', formData);
+
+            try {
+                // 尝试发送到后端
+                const response = await fetch('/api/convert', {
+                    method: 'POST',
+                    body: JSON.stringify(formData),
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    showToast('转换任务已提交', 'success');
+                } else {
+                    throw new Error('API 返回错误');
+                }
+            } catch (error) {
+                // 演示模式
+                showToast('演示模式：模拟转换任务已提交', 'success');
+            }
+
+            // 恢复按钮状态
+            setTimeout(() => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }, 1500);
+        }
+
+        // 取消导入
+        function cancelImport() {
+            if (selectedFile || document.getElementById('novelName').value.trim()) {
+                if (confirm('确定要取消导入吗？')) {
+                    window.location.href = '/dashboard';
+                }
+            } else {
+                window.location.href = '/dashboard';
+            }
+        }
+
+        // Toast 提示
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            
+            toast.className = 'toast ' + type;
+            toastMessage.textContent = message;
+            
+            // 更新图标
+            const iconSvg = toast.querySelector('.toast-icon');
+            if (type === 'success') {
+                iconSvg.innerHTML = '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>';
+            } else {
+                iconSvg.innerHTML = '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>';
+            }
+            
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化合集选择显示状态
+            handleCollectionChange();
+        });
+    </script>
+
+    <style>
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin {
+            animation: spin 1s linear infinite;
+            width: 18px;
+            height: 18px;
+        }
+    </style>
+</body>
+</html>

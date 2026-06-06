@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的剧本 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* 书本卡片样式 */
+        .book-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            gap: 1rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+        }
+
+        .book-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .book-cover {
+            width: 60px;
+            height: 85px;
+            border-radius: 6px;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .book-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .book-cover .book-icon {
+            width: 30px;
+            height: 30px;
+            fill: rgba(255, 255, 255, 0.9);
+        }
+
+        .book-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .book-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 0.25rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .book-author {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 0.5rem;
+        }
+
+        .book-desc {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            flex: 1;
+        }
+
+        .book-meta {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .book-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .book-action-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+        }
+
+        .book-action-btn.primary {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        .book-action-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .book-action-btn.secondary {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .book-action-btn.secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .book-action-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* 合集详情模态框 */
+        .modal-large {
+            max-width: 800px;
+            max-height: 85vh;
+        }
+
+        .modal-large .modal-body {
+            padding: 1.5rem;
+            max-height: calc(85vh - 140px);
+            overflow-y: auto;
+        }
+
+        .collection-detail-header {
+            display: flex;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .collection-detail-cover {
+            width: 120px;
+            height: 160px;
+            border-radius: 12px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .collection-detail-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .collection-detail-info {
+            flex: 1;
+        }
+
+        .collection-detail-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 0.5rem;
+        }
+
+        .collection-detail-desc {
+            font-size: 0.95rem;
+            color: #64748b;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+
+        .collection-detail-meta {
+            display: flex;
+            gap: 2rem;
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+
+        .collection-detail-meta span {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+
+        .collection-detail-meta svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .books-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #94a3b8;
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 260px;
+            min-width: 260px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            color: white;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed {
+            width: 70px;
+            min-width: 70px;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar.collapsed .sidebar-header {
+            padding: 1rem;
+            justify-content: center;
+        }
+
+        .sidebar-logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-logo svg {
+            width: 20px;
+            height: 20px;
+            fill: white;
+        }
+
+        .sidebar-brand {
+            font-size: 1.1rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-brand {
+            display: none;
+        }
+
+        /* 折叠按钮 */
+        .collapse-btn {
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            background: #f59e0b;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .collapse-btn:hover {
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        .collapse-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: white;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar.collapsed .collapse-btn svg {
+            transform: rotate(180deg);
+        }
+
+        /* 侧边栏内容 */
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 0;
+        }
+
+        .sidebar-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .sidebar-section-title {
+            padding: 0.5rem 1.5rem;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-section-title {
+            text-align: center;
+            padding: 0.5rem 0.5rem;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.5rem;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .sidebar-item {
+            padding: 0.75rem;
+            justify-content: center;
+        }
+
+        .sidebar-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .sidebar-item.active {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+            border-right: 3px solid #f59e0b;
+        }
+
+        .sidebar.collapsed .sidebar-item.active {
+            border-right: none;
+            border-left: 3px solid #f59e0b;
+        }
+
+        .sidebar-item-icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-item-text {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar.collapsed .sidebar-item-text {
+            display: none;
+        }
+
+        /* 用户区域 */
+        .sidebar-user {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar.collapsed .sidebar-user {
+            padding: 1rem;
+            justify-content: center;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .user-info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar.collapsed .user-info {
+            display: none;
+        }
+
+        .user-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-role {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 顶部栏 */
+        .topbar {
+            background: white;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .topbar-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .topbar-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .btn-secondary:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* 内容区域 */
+        .content-area {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        }
+
+        /* 合集网格 */
+        .collection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* 合集卡片 */
+        .collection-card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .collection-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .collection-cover {
+            height: 160px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .collection-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .collection-card:hover .collection-cover img {
+            transform: scale(1.05);
+        }
+
+        .collection-cover-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.6) 100%);
+        }
+
+        .collection-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            padding: 0.35rem 0.75rem;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .collection-count {
+            position: absolute;
+            bottom: 1rem;
+            left: 1rem;
+            color: white;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .collection-count svg {
+            width: 16px;
+            height: 16px;
+            fill: white;
+        }
+
+        .collection-body {
+            padding: 1.25rem;
+        }
+
+        .collection-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 0.5rem;
+        }
+
+        .collection-desc {
+            font-size: 0.85rem;
+            color: #64748b;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+        }
+
+        .collection-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        
+
+        /* 创建合集卡片 */
+        .create-card {
+            background: white;
+            border-radius: 16px;
+            border: 2px dashed #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .create-card:hover {
+            border-color: #f59e0b;
+            background: #fffbeb;
+        }
+
+        .create-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .create-icon svg {
+            width: 30px;
+            height: 30px;
+            fill: white;
+        }
+
+        .create-text {
+            font-size: 1rem;
+            font-weight: 500;
+            color: #475569;
+        }
+
+        /* 模态框 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow: hidden;
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .modal-close:hover {
+            background: #e2e8f0;
+        }
+
+        .modal-close svg {
+            width: 16px;
+            height: 16px;
+            fill: #64748b;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #475569;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.1);
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            background: white;
+            cursor: pointer;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 100;
+                transform: translateX(-100%);
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+
+            .topbar {
+                padding: 1rem;
+            }
+
+            .content-area {
+                padding: 1rem;
+            }
+
+            .collection-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+        <div class="collapse-btn" onclick="toggleSidebar()">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+            </svg>
+        </div>
+
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z"/>
+                    <path d="M2 17L12 22L22 17"/>
+                    <path d="M2 12L12 17L22 12"/>
+                </svg>
+            </div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+
+        <div class="sidebar-content">
+            <!-- 功能区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    <span class="sidebar-item-text">我的合集</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/import'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/>
+                    </svg>
+                    <span class="sidebar-item-text">导入小说</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/ai-convert'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                    </svg>
+                    <span class="sidebar-item-text">AI转换</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/advisor'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/>
+                    </svg>
+                    <span class="sidebar-item-text">编剧顾问</span>
+                </div>
+            </div>
+
+            <!-- 工具区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item" onclick="window.location.href='/story-visualization'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
+                    </svg>
+                    <span class="sidebar-item-text">故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/task-list'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    <span class="sidebar-item-text">任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/cloud-sync'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+                    </svg>
+                    <span class="sidebar-item-text">云端同步</span>
+                </div>
+            </div>
+
+            <!-- 设置区 -->
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="window.location.href='/preferences'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </svg>
+                    <span class="sidebar-item-text">偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/help-center'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>
+                    </svg>
+                    <span class="sidebar-item-text">帮助中心</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ user[0] }}</div>
+            <div class="user-info">
+                <div class="user-name">{{ user }}</div>
+                <div class="user-role">创作者</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 顶部栏 -->
+        <header class="topbar">
+            <h1 class="topbar-title">小说合集</h1>
+            <div class="topbar-actions">
+                <button class="btn btn-secondary" onclick="openImportModal()">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/>
+                    </svg>
+                    导入小说
+                </button>
+                <button class="btn btn-primary" onclick="openCreateModal()">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                    </svg>
+                    新建合集
+                </button>
+            </div>
+        </header>
+
+        <!-- 内容区域 -->
+        <div class="content-area">
+            <div class="collection-grid" id="collectionGrid">
+                <!-- 武侠合集 -->
+                <div class="collection-card" onclick="openCollection('wuxia')">
+                    <div class="collection-cover">
+                        <img src="/static/images/wuxia.jpg" alt="武侠">
+                        <div class="collection-cover-overlay"></div>
+                        <span class="collection-badge">武侠</span>
+                        <div class="collection-count">
+                            <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                            5 部小说
+                        </div>
+                    </div>
+                    <div class="collection-body">
+                        <h3 class="collection-title">江湖风云录</h3>
+                        <p class="collection-desc">刀光剑影，快意恩仇。收录武侠题材小说，展现侠义精神与江湖豪情。</p>
+                        <div class="collection-meta">
+                            <span>更新于 2小时前</span>
+                            <span>12.5万字</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 科幻合集 -->
+                <div class="collection-card" onclick="openCollection('scifi')">
+                    <div class="collection-cover">
+                        <img src="/static/images/scifi.jpg" alt="科幻">
+                        <div class="collection-cover-overlay"></div>
+                        <span class="collection-badge">科幻</span>
+                        <div class="collection-count">
+                            <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                            3 部小说
+                        </div>
+                    </div>
+                    <div class="collection-body">
+                        <h3 class="collection-title">星际探索</h3>
+                        <p class="collection-desc">穿越星河，探索未知。收录科幻题材小说，畅想未来科技与宇宙奥秘。</p>
+                        <div class="collection-meta">
+                            <span>更新于 1天前</span>
+                            <span>8.2万字</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 悬疑合集 -->
+                <div class="collection-card" onclick="openCollection('mystery')">
+                    <div class="collection-cover">
+                        <img src="/static/images/mystery.jpg" alt="悬疑">
+                        <div class="collection-cover-overlay"></div>
+                        <span class="collection-badge">悬疑</span>
+                        <div class="collection-count">
+                            <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                            4 部小说
+                        </div>
+                    </div>
+                    <div class="collection-body">
+                        <h3 class="collection-title">迷雾追踪</h3>
+                        <p class="collection-desc">抽丝剥茧，探寻真相。收录悬疑推理小说，体验烧脑解谜的快感。</p>
+                        <div class="collection-meta">
+                            <span>更新于 3天前</span>
+                            <span>15.8万字</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 现代言情 -->
+                <div class="collection-card" onclick="openCollection('modern-romance')">
+                    <div class="collection-cover">
+                        <img src="/static/images/modern-romance.jpg" alt="现代言情">
+                        <div class="collection-cover-overlay"></div>
+                        <span class="collection-badge">言情</span>
+                        <div class="collection-count">
+                            <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                            6 部小说
+                        </div>
+                    </div>
+                    <div class="collection-body">
+                        <h3 class="collection-title">都市情缘</h3>
+                        <p class="collection-desc">繁华都市，浪漫邂逅。收录现代言情小说，讲述都市里的爱情故事。</p>
+                        <div class="collection-meta">
+                            <span>更新于 5小时前</span>
+                            <span>20.3万字</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 历史合集 -->
+                <div class="collection-card" onclick="openCollection('historical')">
+                    <div class="collection-cover">
+                        <img src="/static/images/historical.jpg" alt="历史">
+                        <div class="collection-cover-overlay"></div>
+                        <span class="collection-badge">历史</span>
+                        <div class="collection-count">
+                            <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                            2 部小说
+                        </div>
+                    </div>
+                    <div class="collection-body">
+                        <h3 class="collection-title">梦回大唐</h3>
+                        <p class="collection-desc">穿越时空，重温历史。收录历史题材小说，感受古风韵味与历史厚重。</p>
+                        <div class="collection-meta">
+                            <span>更新于 1周前</span>
+                            <span>6.5万字</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 创建新合集 -->
+                <div class="create-card" onclick="openCreateModal()">
+                    <div class="create-icon">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                        </svg>
+                    </div>
+                    <div class="create-text">创建新合集</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 合集详情模态框 -->
+    <div class="modal-overlay" id="collectionDetailModal">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h2 class="modal-title" id="detailModalTitle">合集详情</h2>
+                <div class="modal-close" onclick="closeCollectionDetailModal()">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="collection-detail-header">
+                    <div class="collection-detail-cover">
+                        <img id="detailCover" src="" alt="合集封面">
+                    </div>
+                    <div class="collection-detail-info">
+                        <h3 class="collection-detail-title" id="detailTitle">合集名称</h3>
+                        <p class="collection-detail-desc" id="detailDesc">合集描述</p>
+                        <div class="collection-detail-meta">
+                            <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg><span id="detailCount">0 部小说</span></span>
+                            <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.5 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V7.5L14.5 2zm-3 13l-3-3 1.41-1.41L11.5 12.17l4.59-4.59L17 8l-6 6z"/></svg><span id="detailBadge">武侠</span></span>
+                            <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg><span id="detailWordCount">0 万字</span></span>
+                        </div>
+                    </div>
+                </div>
+                <h4 style="font-size: 1rem; font-weight: 600; color: #1e293b; margin-bottom: 1rem;">包含的小说</h4>
+                <div class="books-grid" id="booksGrid">
+                    <!-- 书本卡片将在这里动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建合集模态框 -->
+    <div class="modal-overlay" id="createModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">创建新合集</h2>
+                <div class="modal-close" onclick="closeCreateModal()">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">合集名称</label>
+                    <input type="text" class="form-input" placeholder="例如：我的武侠系列" id="collectionName">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">小说类型</label>
+                    <select class="form-select" id="collectionGenre">
+                        <option value="wuxia">武侠</option>
+                        <option value="scifi">科幻</option>
+                        <option value="mystery">悬疑</option>
+                        <option value="modern-romance">现代言情</option>
+                        <option value="historical">历史</option>
+                        <option value="fantasy">奇幻</option>
+                        <option value="urban">都市</option>
+                        <option value="custom">自定义</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">合集描述</label>
+                    <textarea class="form-textarea" placeholder="简要描述这个合集的主题或特点..." id="collectionDesc"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeCreateModal()">取消</button>
+                <button class="btn btn-primary" onclick="createCollection()">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入小说模态框 -->
+    <div class="modal-overlay" id="importModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">导入小说</h2>
+                <div class="modal-close" onclick="closeImportModal()">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">上传文件</label>
+                    <input type="file" class="form-input" accept=".txt,.doc,.docx,.pdf" id="novelFile">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">小说名称</label>
+                    <input type="text" class="form-input" placeholder="输入小说名称" id="novelName">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">作者</label>
+                    <input type="text" class="form-input" placeholder="输入作者名称" id="novelAuthor">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">添加到合集</label>
+                    <select class="form-select" id="targetCollection">
+                        <option value="auto">自动分类（AI识别）</option>
+                        <option value="wuxia">武侠合集</option>
+                        <option value="scifi">科幻合集</option>
+                        <option value="mystery">悬疑合集</option>
+                        <option value="modern-romance">言情合集</option>
+                        <option value="historical">历史合集</option>
+                        <option value="new">创建新合集</option>
+                    </select>
+                </div>
+                <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 0.5rem;">
+                    选择"自动分类"后，系统将根据小说内容自动识别类型并归类
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeImportModal()">取消</button>
+                <button class="btn btn-primary" onclick="importNovel()">导入</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 小说数据
+        const novelsData = {
+            wuxia: [
+                { id: 'n1', title: '天龙八部', author: '金庸', desc: '北宋年间，丐帮帮主乔峰、大理王子段誉、少林高僧虚竹三人的传奇故事，展现了江湖的恩怨情仇。', wordCount: 45, status: '已完成', cover: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=100&h=150&fit=crop' },
+                { id: 'n2', title: '笑傲江湖', author: '金庸', desc: '华山派大弟子令狐冲的江湖奇遇，揭露了武林中的权力斗争和人性的复杂。', wordCount: 38, status: '进行中', cover: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=100&h=150&fit=crop' },
+                { id: 'n3', title: '神雕侠侣', author: '金庸', desc: '杨过与小龙女的爱情故事，历经磨难终成眷属，展现了忠贞不渝的爱情观。', wordCount: 42, status: '已完成', cover: 'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=100&h=150&fit=crop' },
+                { id: 'n4', title: '射雕英雄传', author: '金庸', desc: '郭靖从一个普通少年成长为一代大侠的传奇历程，充满家国情怀。', wordCount: 40, status: '构思中', cover: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=100&h=150&fit=crop' },
+                { id: 'n5', title: '侠客行', author: '金庸', desc: '石破天的离奇经历，揭示了侠客精神的真谛。', wordCount: 28, status: '已完成', cover: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=100&h=150&fit=crop' }
+            ],
+            scifi: [
+                { id: 'n6', title: '三体', author: '刘慈欣', desc: '地球文明与三体文明的史诗级碰撞，探讨了宇宙文明的终极命运。', wordCount: 30, status: '已完成', cover: 'https://images.unsplash.com/photo-1446776877081-d282a0f896e2?w=100&h=150&fit=crop' },
+                { id: 'n7', title: '流浪地球', author: '刘慈欣', desc: '为逃离太阳系，人类开启了一场跨越2500年的壮丽流浪。', wordCount: 8, status: '已完成', cover: 'https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=100&h=150&fit=crop' },
+                { id: 'n8', title: '球状闪电', author: '刘慈欣', desc: '围绕球状闪电展开的科学探索与哲学思考。', wordCount: 15, status: '进行中', cover: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=100&h=150&fit=crop' }
+            ],
+            mystery: [
+                { id: 'n9', title: '白夜行', author: '东野圭吾', desc: '一段跨越二十年的罪恶与救赎，令人心碎的爱情故事。', wordCount: 35, status: '已完成', cover: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=150&fit=crop' },
+                { id: 'n10', title: '嫌疑人X的献身', author: '东野圭吾', desc: '一场精心策划的完美犯罪，展现了爱的极致与牺牲。', wordCount: 18, status: '已完成', cover: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=100&h=150&fit=crop' },
+                { id: 'n11', title: '解忧杂货店', author: '东野圭吾', desc: '一家神奇的杂货店，为迷途的人们指引方向。', wordCount: 12, status: '已完成', cover: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=100&h=150&fit=crop' },
+                { id: 'n12', title: '幻夜', author: '东野圭吾', desc: '白夜行的姊妹篇，在黑夜中寻找光明的挣扎。', wordCount: 28, status: '构思中', cover: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=100&h=150&fit=crop' }
+            ],
+            'modern-romance': [
+                { id: 'n13', title: '何以笙箫默', author: '顾漫', desc: '一段跨越七年的爱情，等待与坚守的完美诠释。', wordCount: 15, status: '已完成', cover: 'https://images.unsplash.com/photo-1534452203293-a1358e705b60?w=100&h=150&fit=crop' },
+                { id: 'n14', title: '微微一笑很倾城', author: '顾漫', desc: '游戏与现实交织的甜蜜爱情故事。', wordCount: 12, status: '已完成', cover: 'https://images.unsplash.com/photo-1504253162389-c4fd215305ad?w=100&h=150&fit=crop' },
+                { id: 'n15', title: '杉杉来了', author: '顾漫', desc: '平凡女孩与霸道总裁的温馨爱情故事。', wordCount: 10, status: '进行中', cover: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=100&h=150&fit=crop' },
+                { id: 'n16', title: '你是我的荣耀', author: '顾漫', desc: '人气女星与航天工程师的浪漫邂逅。', wordCount: 18, status: '已完成', cover: 'https://images.unsplash.com/photo-1526304640581-d3487566574e?w=100&h=150&fit=crop' },
+                { id: 'n17', title: '骄阳似我', author: '顾漫', desc: '青春校园爱情故事，温暖而动人。', wordCount: 8, status: '构思中', cover: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=100&h=150&fit=crop' },
+                { id: 'n18', title: '非我倾城', author: '顾漫', desc: '都市爱情中的误会与和解。', wordCount: 14, status: '已完成', cover: 'https://images.unsplash.com/photo-1534452203293-a1358e705b60?w=100&h=150&fit=crop' }
+            ],
+            historical: [
+                { id: 'n19', title: '庆余年', author: '猫腻', desc: '一个现代灵魂穿越到古代的传奇故事，权谋与江湖交织。', wordCount: 120, status: '已完成', cover: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=100&h=150&fit=crop' },
+                { id: 'n20', title: '回到明朝当王爷', author: '月关', desc: '一个现代人穿越到明朝，开启了波澜壮阔的一生。', wordCount: 80, status: '进行中', cover: 'https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?w=100&h=150&fit=crop' }
+            ]
+        };
+
+        // 合集数据
+        const collectionsData = {
+            wuxia: { title: '江湖风云录', desc: '刀光剑影，快意恩仇。收录武侠题材小说，展现侠义精神与江湖豪情。', cover: '/static/images/wuxia.jpg', badge: '武侠', count: 5, wordCount: 193 },
+            scifi: { title: '星际探索', desc: '穿越星河，探索未知。收录科幻题材小说，畅想未来科技与宇宙奥秘。', cover: '/static/images/scifi.jpg', badge: '科幻', count: 3, wordCount: 53 },
+            mystery: { title: '迷雾追踪', desc: '抽丝剥茧，探寻真相。收录悬疑推理小说，体验烧脑解谜的快感。', cover: '/static/images/mystery.jpg', badge: '悬疑', count: 4, wordCount: 93 },
+            'modern-romance': { title: '都市情缘', desc: '繁华都市，浪漫邂逅。收录现代言情小说，讲述都市里的爱情故事。', cover: '/static/images/modern-romance.jpg', badge: '言情', count: 6, wordCount: 87 },
+            historical: { title: '梦回大唐', desc: '穿越时空，重温历史。收录历史题材小说，感受古风韵味与历史厚重。', cover: '/static/images/historical.jpg', badge: '历史', count: 2, wordCount: 200 }
+        };
+
+        // 侧边栏折叠
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('collapsed');
+        }
+
+        // 打开合集详情
+        function openCollection(genre) {
+            const collection = collectionsData[genre];
+            if (!collection) return;
+
+            document.getElementById('detailCover').src = collection.cover;
+            document.getElementById('detailTitle').textContent = collection.title;
+            document.getElementById('detailDesc').textContent = collection.desc;
+            document.getElementById('detailCount').textContent = `${collection.count} 部小说`;
+            document.getElementById('detailBadge').textContent = collection.badge;
+            document.getElementById('detailWordCount').textContent = `${collection.wordCount} 万字`;
+
+            renderBooksGrid(genre);
+            document.getElementById('collectionDetailModal').classList.add('active');
+        }
+
+        // 关闭合集详情模态框
+        function closeCollectionDetailModal() {
+            document.getElementById('collectionDetailModal').classList.remove('active');
+        }
+
+        // 渲染书本列表
+        function renderBooksGrid(genre) {
+            const novels = novelsData[genre] || [];
+            const grid = document.getElementById('booksGrid');
+
+            if (novels.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/>
+                        </svg>
+                        <div>暂无小说</div>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = novels.map(novel => `
+                <div class="book-card">
+                    <div class="book-cover">
+                        ${novel.cover ? `<img src="${novel.cover}" alt="${novel.title}">` : `<svg class="book-icon" viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>`}
+                    </div>
+                    <div class="book-info">
+                        <div class="book-title">${novel.title}</div>
+                        <div class="book-author">${novel.author}</div>
+                        <div class="book-desc">${novel.desc}</div>
+                        <div class="book-meta">
+                            <span>${novel.wordCount}万字</span>
+                            <span>${novel.status}</span>
+                        </div>
+                    </div>
+                    <div class="book-actions">
+                        <button class="book-action-btn primary" onclick="convertToScript('${novel.id}', '${novel.title}')">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                            AI转换
+                        </button>
+                        <button class="book-action-btn secondary" onclick="viewNovel('${novel.id}')">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                            查看详情
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // AI转换小说
+        function convertToScript(novelId, novelTitle) {
+            alert(`正在将小说「${novelTitle}」转换为剧本格式...\n\n转换完成后将跳转到AI转换工作台进行进一步编辑。`);
+            window.location.href = `/ai-convert?novel=${novelId}&name=${encodeURIComponent(novelTitle)}`;
+        }
+
+        // 查看小说详情
+        function viewNovel(novelId) {
+            let novel = null;
+            for (const genre of Object.keys(novelsData)) {
+                novel = novelsData[genre].find(n => n.id === novelId);
+                if (novel) break;
+            }
+            
+            if (novel) {
+                alert(`小说详情：\n\n标题：${novel.title}\n作者：${novel.author}\n字数：${novel.wordCount}万字\n状态：${novel.status}\n\n简介：${novel.desc}`);
+            }
+        }
+
+        // 创建合集模态框
+        function openCreateModal() {
+            document.getElementById('createModal').classList.add('active');
+        }
+
+        function closeCreateModal() {
+            document.getElementById('createModal').classList.remove('active');
+        }
+
+        // 导入小说模态框
+        function openImportModal() {
+            document.getElementById('importModal').classList.add('active');
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.remove('active');
+        }
+
+        // 创建合集
+        function createCollection() {
+            const name = document.getElementById('collectionName').value;
+            const genre = document.getElementById('collectionGenre').value;
+            const desc = document.getElementById('collectionDesc').value;
+
+            if (!name) {
+                alert('请输入合集名称');
+                return;
+            }
+
+            // 这里发送请求创建合集
+            console.log('创建合集:', { name, genre, desc });
+            alert('合集创建成功！');
+            closeCreateModal();
+        }
+
+        // 导入小说
+        function importNovel() {
+            const file = document.getElementById('novelFile').files[0];
+            const name = document.getElementById('novelName').value;
+            const author = document.getElementById('novelAuthor').value;
+            const collection = document.getElementById('targetCollection').value;
+
+            if (!file && !name) {
+                alert('请上传文件或输入小说名称');
+                return;
+            }
+
+            // 这里发送请求导入小说
+            console.log('导入小说:', { file, name, author, collection });
+
+            if (collection === 'auto') {
+                alert('正在分析小说类型，请稍候...\n系统将自动识别并归类');
+            } else {
+                alert('小说导入成功！');
+            }
+
+            closeImportModal();
+        }
+
+        // 点击模态框外部关闭
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

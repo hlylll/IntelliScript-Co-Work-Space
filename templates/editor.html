@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ script.title }} - 剧本编辑器</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body id="editor-body">
+    <nav class="navbar">
+        <div class="nav-brand">智能编剧协作空间</div>
+        <div class="nav-links">
+            <button class="btn btn-secondary" onclick="goBack()">返回</button>
+            <button class="btn btn-primary" onclick="saveScript()">保存</button>
+            <span id="save-status"></span>
+        </div>
+    </nav>
+    
+    <div class="editor-container">
+        <div class="sidebar">
+            <h3>剧本大纲</h3>
+            <div class="scene-list">
+                {% for scene in content.scenes %}
+                <div class="scene-item" onclick="selectScene('{{ scene.id }}')" id="scene-{{ scene.id }}">
+                    <span class="scene-number">{{ loop.index }}</span>
+                    <span class="scene-title">{{ scene.title }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="add-scene-btn" onclick="addScene()">+ 添加场景</button>
+        </div>
+        
+        <div class="editor-main">
+            <div class="editor-header">
+                <input type="text" id="script-title" value="{{ content.title }}" class="script-title-input">
+            </div>
+            
+            <div class="scene-editor" id="scene-editor">
+                {% for scene in content.scenes %}
+                <div class="scene-content" id="content-{{ scene.id }}">
+                    <div class="scene-meta">
+                        <input type="text" class="scene-title-input" placeholder="场景标题" value="{{ scene.title }}">
+                        <div class="location-time">
+                            <input type="text" class="location-input" placeholder="地点" value="{{ scene.location }}">
+                            <input type="text" class="time-input" placeholder="时间" value="{{ scene.time }}">
+                        </div>
+                    </div>
+                    <textarea class="scene-textarea" placeholder="输入剧本内容...">{{ scene.content }}</textarea>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="ai-panel">
+    <h3>🤖 AI 创作助手</h3>
+    <input type="text" id="ai-prompt" placeholder="输入您的创作需求...">
+    <button class="btn btn-primary" onclick="generateSuggestion()">获取建议</button>
+    <div class="suggestions" id="suggestions"></div>
+    
+    <div class="style-analysis">
+        <h3>🎨 风格分析</h3>
+        <button class="btn btn-secondary" onclick="analyzeScriptStyle()">分析剧本风格</button>
+        <div id="style-result"></div>
+    </div>
+</div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='editor.js') }}"></script>
+</body>
+</html>

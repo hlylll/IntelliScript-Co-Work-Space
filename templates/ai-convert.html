@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI转换 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+    <style>
+        :root {
+            /* 亮色模式变量 */
+            --bg-primary: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --bg-card: #ffffff;
+            --bg-text-area-light: #fefce8;
+            --bg-text-area-dark: #1e1e2f;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --border-color: #e2e8f0;
+            --hover-bg: #f8fafc;
+            --accent-color: #f59e0b;
+            --accent-hover: #d97706;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --scrollbar-track: rgba(0, 0, 0, 0.05);
+            --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] {
+            /* 暗色模式变量 */
+            --bg-primary: #0f172a;
+            --bg-sidebar: #1e293b;
+            --bg-card: #1e293b;
+            --bg-text-area-light: #1e1e2f;
+            --bg-text-area-dark: #1e1e2f;
+            --text-primary: #e2e8f0;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --hover-bg: rgba(255, 255, 255, 0.05);
+            --accent-color: #f59e0b;
+            --accent-hover: #d97706;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            --scrollbar-track: rgba(255, 255, 255, 0.05);
+            --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; 
+            background: var(--bg-primary); 
+            min-height: 100vh; 
+            display: flex; 
+            color: var(--text-primary);
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* 侧边栏 */
+        .sidebar { 
+            width: 260px; 
+            min-width: 260px; 
+            background: var(--bg-sidebar); 
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+            border-right: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .sidebar-header { 
+            padding: 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+            transition: border-color 0.3s;
+        }
+        .sidebar-logo { 
+            width: 36px; 
+            height: 36px; 
+            background: linear-gradient(135deg, #f59e0b, #d97706); 
+            border-radius: 10px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+        }
+        .sidebar-logo svg { width: 20px; height: 20px; fill: white; }
+        .sidebar-brand { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .sidebar-content { flex: 1; padding: 1rem 0; overflow-y: auto; }
+        .sidebar-section { margin-bottom: 1.5rem; }
+        .sidebar-section-title { 
+            padding: 0.5rem 1.5rem; 
+            font-size: 0.75rem; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+            color: var(--text-muted); 
+        }
+        .sidebar-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+            padding: 0.75rem 1.5rem; 
+            color: var(--text-secondary); 
+            cursor: pointer; 
+            transition: all 0.2s; 
+        }
+        .sidebar-item:hover { background: var(--hover-bg); color: var(--text-primary); }
+        .sidebar-item.active { 
+            background: rgba(245,158,11,0.1); 
+            color: var(--accent-color); 
+            border-right: 3px solid var(--accent-color); 
+        }
+        .sidebar-item-icon { width: 20px; height: 20px; }
+        .sidebar-user { 
+            padding: 1rem 1.5rem; 
+            border-top: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+            transition: border-color 0.3s;
+        }
+        .user-avatar { 
+            width: 36px; 
+            height: 36px; 
+            background: linear-gradient(135deg, #8b5cf6, #6366f1); 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: 600; 
+            color: white;
+        }
+
+        /* 主题切换按钮 */
+        .theme-toggle {
+            padding: 0.5rem 1rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .theme-toggle:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* 主内容区 */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .topbar { 
+            background: var(--bg-card); 
+            padding: 1rem 2rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .topbar-title { font-size: 1.5rem; font-weight: 600; color: var(--text-primary); }
+        .start-btn { 
+            padding: 0.75rem 1.5rem; 
+            background: linear-gradient(135deg, #f59e0b, #d97706); 
+            border: none; 
+            border-radius: 10px; 
+            color: white; 
+            font-weight: 500; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            gap: 0.5rem; 
+            transition: all 0.2s; 
+            font-size: 0.9rem;
+        }
+        .start-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(245,158,11,0.3); }
+        .start-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        /* 内容区域 */
+        .content-area { 
+            flex: 1; 
+            display: flex; 
+            overflow: hidden; 
+            padding: 1.5rem; 
+            gap: 1.5rem; 
+        }
+
+        /* 左侧原文区 */
+        .original-text-area { 
+            width: 30%; 
+            background: var(--bg-text-area-light); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .text-header { 
+            padding: 1rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            transition: border-color 0.3s;
+        }
+        .text-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .text-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .text-btn { 
+            width: 32px;
+            height: 32px;
+            background: var(--hover-bg); 
+            border: 1px solid var(--border-color);
+            border-radius: 8px; 
+            color: var(--text-secondary); 
+            font-size: 0.85rem; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .text-btn:hover { 
+            background: var(--accent-color); 
+            color: white; 
+            border-color: var(--accent-color);
+        }
+        .text-btn.active { 
+            background: var(--accent-color); 
+            color: white; 
+            border-color: var(--accent-color);
+        }
+        .text-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+        .text-content { 
+            flex: 1; 
+            padding: 1.5rem; 
+            overflow-y: auto; 
+            font-family: 'Georgia', 'Times New Roman', serif; 
+            line-height: 1.8; 
+            font-size: 0.9rem; 
+            color: var(--text-primary);
+        }
+        .text-content h2 { 
+            font-size: 1.1rem; 
+            margin: 1.5rem 0 1rem; 
+            color: var(--accent-color); 
+            border-bottom: 1px solid var(--border-color); 
+            padding-bottom: 0.5rem;
+            transition: border-color 0.3s;
+        }
+        .text-content p { margin-bottom: 1rem; text-indent: 2rem; }
+        .text-content .highlight { 
+            background: rgba(245,158,11,0.3); 
+            padding: 2px 4px; 
+            border-radius: 4px; 
+        }
+        .chapter-marker { scroll-margin-top: 2rem; }
+
+        /* 中间剧本卡片区 */
+        .script-cards-area { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .cards-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .cards-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .cards-count { color: var(--text-muted); font-size: 0.85rem; }
+        .cards-grid { 
+            flex: 1; 
+            padding: 1.5rem; 
+            overflow-y: auto; 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
+            gap: 1.5rem; 
+        }
+        .scene-card { 
+            background: var(--bg-card); 
+            border: 1px solid var(--border-color);
+            border-radius: 12px; 
+            padding: 1.5rem; 
+            cursor: grab; 
+            transition: all 0.2s; 
+            position: relative;
+            box-shadow: var(--shadow-sm);
+        }
+        .scene-card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-2px);
+        }
+        .scene-card:active { cursor: grabbing; }
+        .scene-card.dragging { opacity: 0.5; transform: scale(0.98); }
+        .scene-title-input { 
+            width: 100%; 
+            background: transparent; 
+            border: none; 
+            color: var(--accent-color); 
+            font-size: 1rem; 
+            font-weight: 600; 
+            margin-bottom: 0.75rem; 
+            outline: none;
+        }
+        .scene-location { 
+            display: inline-block; 
+            padding: 0.25rem 0.75rem; 
+            background: rgba(59,130,246,0.15); 
+            color: #3b82f6; 
+            border-radius: 20px; 
+            font-size: 0.75rem; 
+            margin-bottom: 1rem; 
+        }
+        .scene-characters { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .char-avatar { 
+            width: 28px; 
+            height: 28px; 
+            background: linear-gradient(135deg, #8b5cf6, #6366f1); 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 0.75rem; 
+            font-weight: 600; 
+            color: white;
+        }
+        .scene-content { 
+            font-size: 0.85rem; 
+            color: var(--text-secondary); 
+            line-height: 1.6; 
+        }
+        /* 场景分析面板 */
+        .scene-analysis {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+            transition: border-color 0.3s;
+        }
+        .analysis-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            margin-bottom: 0.75rem;
+        }
+        .analysis-toggle:hover {
+            color: var(--accent-color);
+        }
+        .analysis-toggle svg {
+            width: 14px;
+            height: 14px;
+            transition: transform 0.3s;
+        }
+        .analysis-toggle.expanded svg {
+            transform: rotate(180deg);
+        }
+        .analysis-content {
+            display: none;
+        }
+        .analysis-content.expanded {
+            display: block;
+        }
+        
+        /* 情绪指标条 */
+        .tension-bar-container {
+            margin-bottom: 0.75rem;
+        }
+        .tension-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+        .tension-bar {
+            height: 6px;
+            background: var(--hover-bg);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .tension-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease, background 0.3s ease;
+        }
+        .tension-fill.low { background: linear-gradient(90deg, #22c55e, #84cc16); }
+        .tension-fill.medium { background: linear-gradient(90deg, #eab308, #f59e0b); }
+        .tension-fill.high { background: linear-gradient(90deg, #ef4444, #f97316); }
+        
+        /* 改进建议 */
+        .suggestions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .suggestion-item {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: var(--hover-bg);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+        .suggestion-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .suggestion-icon.warning { background: rgba(245,158,11,0.2); }
+        .suggestion-icon.success { background: rgba(34,197,94,0.2); }
+        .suggestion-icon.info { background: rgba(59,130,246,0.2); }
+        .suggestion-icon svg { width: 12px; height: 12px; }
+        .suggestion-content {
+            flex: 1;
+        }
+        .suggestion-title {
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.125rem;
+        }
+        .suggestion-text {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+        }
+
+        .edit-btn { 
+            position: absolute; 
+            right: 1rem; 
+            bottom: 1rem; 
+            width: 28px; 
+            height: 28px; 
+            background: var(--hover-bg); 
+            border-radius: 8px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+        }
+        .edit-btn:hover { background: var(--accent-color); }
+        .edit-btn svg { width: 14px; height: 14px; fill: var(--text-secondary); }
+        .edit-btn:hover svg { fill: white; }
+        .streaming-indicator { 
+            display: none; 
+            padding: 0.5rem; 
+            background: rgba(245,158,11,0.1); 
+            border-radius: 8px; 
+            margin-top: 0.5rem; 
+            font-size: 0.8rem; 
+            color: var(--accent-color); 
+        }
+        .streaming-indicator.active { display: block; }
+
+        /* 右侧面板容器 */
+        .right-panel {
+            width: 30%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 100%;
+        }
+
+        /* YAML编辑器 */
+        .yaml-editor-area { 
+            flex: 6; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .yaml-editor-area.collapsed {
+            flex: 0;
+            min-height: 60px;
+        }
+        .editor-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .editor-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .editor-status { font-size: 0.8rem; color: #22c55e; }
+        .editor-toggle {
+            width: 28px;
+            height: 28px;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .editor-toggle:hover {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .editor-toggle svg {
+            width: 16px;
+            height: 16px;
+            fill: var(--text-secondary);
+            transition: transform 0.3s;
+        }
+        .editor-toggle:hover svg {
+            fill: white;
+        }
+        .yaml-editor-area.collapsed .editor-toggle svg {
+            transform: rotate(180deg);
+        }
+        #editor-container { 
+            flex: 1; 
+            min-height: 0;
+        }
+
+        /* 改编日志面板 */
+        .changelog-panel { 
+            flex: 4; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .changelog-panel.collapsed {
+            flex: 0;
+            min-height: 60px;
+        }
+        .changelog-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .changelog-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .changelog-toggle {
+            width: 28px;
+            height: 28px;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .changelog-toggle:hover {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .changelog-toggle svg {
+            width: 16px;
+            height: 16px;
+            fill: var(--text-secondary);
+            transition: transform 0.3s;
+        }
+        .changelog-toggle:hover svg {
+            fill: white;
+        }
+        .changelog-panel.collapsed .changelog-toggle svg {
+            transform: rotate(180deg);
+        }
+        .changelog-list { 
+            flex: 1; 
+            padding: 1rem 1.5rem; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 1rem; 
+        }
+        .log-item { 
+            display: flex; 
+            gap: 1rem; 
+            padding: 1rem; 
+            background: var(--hover-bg); 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+            border-left: 3px solid var(--accent-color);
+            position: relative;
+        }
+        .log-item:hover { 
+            background: var(--accent-color);
+            border-left-color: var(--accent-hover);
+        }
+        .log-item:hover .log-title,
+        .log-item:hover .log-time {
+            color: white;
+        }
+        .log-item.type-decision {
+            border-left-color: #3b82f6;
+        }
+        .log-item.type-decision:hover {
+            border-left-color: #2563eb;
+        }
+        .log-item.type-complete {
+            border-left-color: #22c55e;
+        }
+        .log-item.type-complete:hover {
+            border-left-color: #16a34a;
+        }
+        .log-content { flex: 1; min-width: 0; }
+        .log-title { font-size: 0.85rem; font-weight: 500; color: var(--text-primary); margin-bottom: 0.25rem; }
+        .log-time { font-size: 0.75rem; color: var(--text-muted); }
+        .log-item.new { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb); opacity: 0.8; }
+
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .right-panel { display: none; }
+            .original-text-area { width: 40%; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 100; transform: translateX(-100%); }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .content-area { padding: 1rem; gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg></div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+        <div class="sidebar-content">
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item" onclick="window.location.href='/dashboard'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    <span>我的合集</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/import'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                    <span>导入小说</span>
+                </div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    <span>AI转换</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/advisor'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+                    <span>编剧顾问</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item" onclick="window.location.href='/story-visualization'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                    <span>故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/task-list'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                    <span>任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/cloud-sync'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+                    <span>云端同步</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="window.location.href='/preferences'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/help-center'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                    <span>帮助中心</span>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-user">
+            <div class="user-avatar">D</div>
+            <div>
+                <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">demo</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">创作者</div>
+            </div>
+        </div>
+        <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color);">
+            <button class="theme-toggle" onclick="toggleTheme()" id="themeToggle">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+                </svg>
+                <span id="themeText">跟随系统</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <header class="topbar">
+            <h1 class="topbar-title">AI转换</h1>
+            <button class="start-btn" id="startBtn" onclick="startStreaming()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z"/></svg>
+                开始生成
+            </button>
+        </header>
+
+        <div class="content-area">
+            <!-- 左侧原文区 -->
+            <div class="original-text-area">
+                <div class="text-header">
+                    <div class="text-title">原文</div>
+                    <div class="text-actions">
+                        <button class="text-btn" id="highlightBtn" onclick="toggleHighlight()" title="显示高亮">
+                            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                        </button>
+                        <button class="text-btn" id="scrollBtn" onclick="scrollToChapter2()" title="滚动定位">
+                            <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="text-content" id="textContent">
+                    <h2 class="chapter-marker" id="chapter1">第一章：初入江湖</h2>
+                    <p>江湖风云变幻，英雄辈出。那一年，<span class="highlight-target">沈浪</span>年仅十七，背着一把锈迹斑斑的铁剑，独自踏上了前往<a class="highlight-target">金陵城</a>的路途。他的衣衫破旧，面容清瘦，但一双眼睛却亮如星辰，透露出与年龄不符的沉稳与坚毅。</p>
+                    <p>金陵城，江南第一繁华之地，<span class="highlight-target">秦淮河</span>畔灯火辉煌，画舫穿梭。沈浪站在城门口，望着这座传说中的城市，深深吸了一口气。他知道，从踏入这座城门开始，他的命运将彻底改变。</p>
+                    <p>城中人来人往，热闹非凡。沈浪漫无目的地走着，不知不觉来到了<a class="highlight-target">醉仙楼</a>前。这是金陵城最有名的酒楼，达官贵人、江湖豪侠都喜欢在此相聚。楼前的招牌在阳光下闪闪发光，"醉仙楼"三个大字苍劲有力。</p>
+                    
+                    <h2 class="chapter-marker" id="chapter2">第二章：酒楼奇遇</h2>
+                    <p>沈浪走进醉仙楼，找了个角落的位置坐下。店小二热情地迎上来："客官，要点什么？我们这里有上好的女儿红，还有招牌菜式<a class="highlight-target">松鼠鳜鱼</a>和<a class="highlight-target">水晶肴肉</a>。"</p>
+                    <p>"来一壶酒，两个小菜。"沈浪淡淡说道。他的目光在酒楼内扫过，注意到角落里坐着一位白衣女子。她独自一人，面前摆着一杯清茶，正静静地看着窗外。她的气质清冷，如同雪中寒梅，让人忍不住想多看几眼。</p>
+                    <p>突然，门口传来一阵喧哗。几个身穿锦衣的男子簇拥着一个肥胖的中年男人走了进来。那胖子面色红润，眼神嚣张，一看就不是善类。"掌柜的，把你们最好的包间腾出来！"其中一个跟班大声喊道。</p>
+                    <p>就在这时，<span class="highlight-target">白衣女子</span>突然站起身，目光冷冷地扫过那伙人。"这里不是你们撒野的地方。"她的声音不大，却带着一股不容置疑的威严。</p>
+                    
+                    <h2 class="chapter-marker" id="chapter3">第三章：拔剑出鞘</h2>
+                    <p>胖子愣了一下，随即哈哈大笑："哪里来的小娘子，敢管本大爷的事？识相的赶紧滚开，否则休怪本大爷不客气！"</p>
+                    <p>沈浪放下酒杯，缓缓站起身。他虽然年轻，但气势丝毫不弱。"这位姑娘说得对，这里是酒楼，不是你们闹事的地方。"他的声音平静，却带着一股力量。</p>
+                    <p>"你是什么东西？也敢来管本大爷？"胖子身后的一个打手猛地冲了过来，手中的长刀带着风声砍向沈浪。沈浪不慌不忙，侧身避开，同时一脚踹出，正中那打手的小腹。</p>
+                    <p>打斗一触即发。醉仙楼内的客人纷纷避让，桌椅板凳倒了一地。<span class="highlight-target">沈浪</span>手持铁剑，虽然剑法不算精妙，但胜在灵活多变。那伙人虽然人多势众，却一时奈何他不得。</p>
+                    <p>白衣女子站在一旁，静静地看着这场打斗。她的眼中闪过一丝惊讶，似乎没想到这个看似普通的少年竟然有如此身手。</p>
+                </div>
+            </div>
+
+            <!-- 中间剧本卡片区 -->
+            <div class="script-cards-area">
+                <div class="cards-header">
+                    <div class="cards-title">剧本场景</div>
+                    <div class="cards-count" id="sceneCount">共 3 个场景</div>
+                </div>
+                <div class="cards-grid" id="cardsGrid">
+                    <div class="scene-card" data-id="1">
+                        <input type="text" class="scene-title-input" value="场景1：城门外">
+                        <span class="scene-location">金陵城·城门外</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                        </div>
+                        <div class="scene-content">
+                            (镜头缓缓推进，展现金陵城雄伟的城门。阳光洒在古老的城墙上，斑驳陆离。)<br><br>
+                            <strong>沈浪</strong>：(背着铁剑，站在城门口，望着远方)终于到了...
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>3/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill low" style="width: 30%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon info">
+                                            <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">氛围营造</div>
+                                            <div class="suggestion-text">建议增加环境描写，烘托江湖气息</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon warning">
+                                            <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2V7h2v7z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">节奏偏慢</div>
+                                            <div class="suggestion-text">开场场景建议加快叙事节奏</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                    </div>
+                    <div class="scene-card" data-id="2">
+                        <input type="text" class="scene-title-input" value="场景2：醉仙楼内">
+                        <span class="scene-location">醉仙楼·大堂</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                            <div class="char-avatar" title="神秘女子">女</div>
+                            <div class="char-avatar" title="王胖子">王</div>
+                        </div>
+                        <div class="scene-content">
+                            (醉仙楼内人声鼎沸，酒香四溢。沈浪坐在角落，白衣女子独自品茶。)<br><br>
+                            <strong>店小二</strong>：(热情地)客官，要点什么？<br>
+                            <strong>沈浪</strong>：一壶酒，两个小菜。
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>5/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill medium" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon success">
+                                            <svg viewBox="0 0 24 24" fill="#22c55e"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">人物出场自然</div>
+                                            <div class="suggestion-text">神秘女子的出场方式设计得当</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon info">
+                                            <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">增加细节</div>
+                                            <div class="suggestion-text">可添加更多酒楼环境细节描写</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                    </div>
+                    <div class="scene-card" data-id="3">
+                        <input type="text" class="scene-title-input" value="场景3：冲突爆发">
+                        <span class="scene-location">醉仙楼·大堂</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                            <div class="char-avatar" title="神秘女子">女</div>
+                            <div class="char-avatar" title="王胖子">王</div>
+                        </div>
+                        <div class="scene-content">
+                            (王胖子带着打手闯入，气势汹汹。)<br><br>
+                            <strong>王胖子</strong>：(嚣张地)把最好的包间腾出来！<br>
+                            <strong>神秘女子</strong>：(冷冷地)这里不是你们撒野的地方。<br>
+                            <strong>沈浪</strong>：(站起身)这位姑娘说得对。
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>8/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill high" style="width: 80%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon success">
+                                            <svg viewBox="0 0 24 24" fill="#22c55e"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">冲突设计合理</div>
+                                            <div class="suggestion-text">反派登场和冲突爆发节奏把握良好</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon warning">
+                                            <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2V7h2v7z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">动作描写</div>
+                                            <div class="suggestion-text">建议增加更具体的打斗动作描写</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="streaming-indicator" id="streamingIndicator">
+                    <span style="display: inline-block; animation: blink 1s infinite;">•</span> 正在生成新场景...
+                </div>
+            </div>
+
+            <!-- 右侧面板 -->
+            <div class="right-panel">
+                <!-- YAML编辑器 -->
+                <div class="yaml-editor-area" id="yamlEditorArea">
+                    <div class="editor-header">
+                        <div class="editor-title">YAML 结构</div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div class="editor-status" id="editorStatus">已保存</div>
+                            <div class="editor-toggle" onclick="togglePanel('yamlEditorArea')" title="折叠/展开">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="editor-container"></div>
+                </div>
+
+                <!-- 改编日志面板 -->
+                <div class="changelog-panel" id="changelogPanel">
+                    <div class="changelog-header">
+                        <div class="changelog-title">改编日志</div>
+                        <div class="changelog-toggle" onclick="togglePanel('changelogPanel')" title="折叠/展开">
+                            <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        </div>
+                    </div>
+                    <div class="changelog-list" id="changelogList">
+                        <div class="log-item type-decision" onclick="showLogDetail(this)">
+                            <div class="log-content">
+                                <div class="log-title">分析完成：成功解析小说前三章内容</div>
+                                <div class="log-time">10:30:00</div>
+                            </div>
+                        </div>
+                        <div class="log-item type-decision" onclick="showLogDetail(this)">
+                            <div class="log-content">
+                                <div class="log-title">角色识别：识别出主要角色 3 人</div>
+                                <div class="log-time">10:30:15</div>
+                            </div>
+                        </div>
+                        <div class="log-item type-complete" onclick="showLogDetail(this)">
+                            <div class="log-content">
+                                <div class="log-title">场景划分：将小说划分为 3 个剧本场景</div>
+                                <div class="log-time">10:30:30</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 全局变量
+        let monacoEditor = null;
+        let isHighlighting = false;
+        let isStreaming = false;
+        let streamInterval = null;
+        let currentTheme = 'system'; // 'light', 'dark', 'system'
+
+        // 主题切换
+        function toggleTheme() {
+            const themeToggle = document.getElementById('themeToggle');
+            const themeText = document.getElementById('themeText');
+            
+            if (currentTheme === 'system') {
+                currentTheme = 'dark';
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeText.textContent = '暗色模式';
+            } else if (currentTheme === 'dark') {
+                currentTheme = 'light';
+                document.documentElement.removeAttribute('data-theme');
+                themeText.textContent = '亮色模式';
+            } else {
+                currentTheme = 'system';
+                applySystemTheme();
+                themeText.textContent = '跟随系统';
+            }
+            
+            // 更新Monaco编辑器主题
+            if (monacoEditor) {
+                const monacoTheme = currentTheme === 'light' ? 'vs' : 'vs-dark';
+                monaco.editor.setTheme(monacoTheme);
+            }
+        }
+
+        function applySystemTheme() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (prefersDark) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+        }
+
+        // 监听系统主题变化
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            if (currentTheme === 'system') {
+                if (e.matches) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                } else {
+                    document.documentElement.removeAttribute('data-theme');
+                }
+                
+                if (monacoEditor) {
+                    monaco.editor.setTheme(e.matches ? 'vs-dark' : 'vs');
+                }
+            }
+        });
+
+        // 初始化主题
+        applySystemTheme();
+
+        // 面板折叠/展开
+        function togglePanel(panelId) {
+            const panel = document.getElementById(panelId);
+            panel.classList.toggle('collapsed');
+        }
+
+        // 初始化Monaco Editor
+        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const monacoTheme = currentTheme === 'light' ? 'vs' : (currentTheme === 'dark' ? 'vs-dark' : (prefersDark ? 'vs-dark' : 'vs'));
+            
+            monacoEditor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: `# 剧本结构
+title: "江湖风云"
+author: "AI Generated"
+genre: "武侠"
+
+scenes:
+  - id: "scene_1"
+    title: "城门外"
+    location: "金陵城·城门外"
+    time: "白天"
+    characters:
+      - name: "沈浪"
+        role: "主角"
+    dialogue:
+      - speaker: "沈浪"
+        text: "终于到了..."
+
+  - id: "scene_2"
+    title: "醉仙楼内"
+    location: "醉仙楼·大堂"
+    time: "傍晚"
+    characters:
+      - name: "沈浪"
+        role: "主角"
+      - name: "神秘女子"
+        role: "神秘角色"
+      - name: "王胖子"
+        role: "反派"
+    dialogue:
+      - speaker: "店小二"
+        text: "客官，要点什么？"
+      - speaker: "沈浪"
+        text: "一壶酒，两个小菜。"
+
+  - id: "scene_3"
+    title: "冲突爆发"
+    location: "醉仙楼·大堂"
+    time: "傍晚"
+    characters:
+      - name: "沈浪"
+        role: "主角"
+      - name: "神秘女子"
+        role: "神秘角色"
+      - name: "王胖子"
+        role: "反派"
+    dialogue:
+      - speaker: "王胖子"
+        text: "把最好的包间腾出来！"
+      - speaker: "神秘女子"
+        text: "这里不是你们撒野的地方。"
+`,
+                language: 'yaml',
+                theme: monacoTheme,
+                fontSize: 12,
+                lineNumbers: 'on',
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                automaticLayout: true
+            });
+
+            // Ctrl+S 保存事件
+            monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function() {
+                const content = monacoEditor.getValue();
+                console.log('YAML已保存：', content);
+                document.getElementById('editorStatus').textContent = '已保存';
+                setTimeout(() => {
+                    document.getElementById('editorStatus').textContent = '已保存';
+                }, 2000);
+            });
+
+            // 监听内容变化
+            monacoEditor.onDidChangeModelContent(() => {
+                document.getElementById('editorStatus').textContent = '未保存';
+            });
+        });
+
+        // 初始化SortableJS
+        document.addEventListener('DOMContentLoaded', function() {
+            Sortable.create(document.getElementById('cardsGrid'), {
+                group: 'scripts',
+                animation: 200,
+                ghostClass: 'dragging',
+                onEnd: function(evt) {
+                    const items = document.querySelectorAll('.scene-card');
+                    const order = Array.from(items).map((item, index) => ({
+                        id: item.dataset.id,
+                        index: index,
+                        title: item.querySelector('.scene-title-input').value
+                    }));
+                    console.log('场景新顺序：', order);
+                }
+            });
+        });
+
+        // 高亮功能
+        function toggleHighlight() {
+            isHighlighting = !isHighlighting;
+            const highlightBtn = document.getElementById('highlightBtn');
+            const targets = document.querySelectorAll('.highlight-target');
+            
+            if (isHighlighting) {
+                highlightBtn.classList.add('active');
+                
+                // 随机高亮部分文字
+                targets.forEach((target, index) => {
+                    if (Math.random() > 0.5) {
+                        target.classList.add('highlight');
+                    }
+                });
+            } else {
+                highlightBtn.classList.remove('active');
+                targets.forEach(target => target.classList.remove('highlight'));
+            }
+        }
+
+        // 滚动定位到第二章
+        function scrollToChapter2() {
+            const chapter2 = document.getElementById('chapter2');
+            if (chapter2) {
+                chapter2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // 编辑场景
+        function editScene(event) {
+            event.stopPropagation();
+            const card = event.target.closest('.scene-card');
+            const title = card.querySelector('.scene-title-input').value;
+            alert('正在编辑场景：' + title);
+        }
+
+        // 切换分析面板展开/折叠
+        function toggleAnalysis(toggle) {
+            toggle.classList.toggle('expanded');
+            const content = toggle.nextElementSibling;
+            content.classList.toggle('expanded');
+        }
+
+        // 流式生成模拟
+        function startStreaming() {
+            if (isStreaming) return;
+            
+            isStreaming = true;
+            const startBtn = document.getElementById('startBtn');
+            const indicator = document.getElementById('streamingIndicator');
+            const grid = document.getElementById('cardsGrid');
+            
+            startBtn.disabled = true;
+            startBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg> 生成中...';
+            indicator.classList.add('active');
+
+            // 模拟流式生成新场景
+            const newSceneContent = '(月光如水，洒在秦淮河上。沈浪与神秘女子并肩而立，远处传来悠扬的笛声。)\n\n' +
+                                   '沈浪：多谢姑娘刚才出手相助。\n' +
+                                   '神秘女子：(淡淡一笑)举手之劳。\n' +
+                                   '沈浪：敢问姑娘芳名？\n' +
+                                   '神秘女子：你可以叫我...<span class="streaming-char"></span>';
+            
+            // 创建新卡片
+            const newCard = document.createElement('div');
+            newCard.className = 'scene-card';
+            newCard.dataset.id = Date.now().toString();
+            newCard.innerHTML = `
+                <input type="text" class="scene-title-input" value="场景4：月夜对话">
+                <span class="scene-location">秦淮河畔</span>
+                <div class="scene-characters">
+                    <div class="char-avatar" title="沈浪">沈</div>
+                    <div class="char-avatar" title="神秘女子">女</div>
+                </div>
+                <div class="scene-content" id="streamingContent"></div>
+                <!-- 场景分析面板 -->
+                <div class="scene-analysis">
+                    <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                        <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        <span>场景分析与建议</span>
+                    </div>
+                    <div class="analysis-content">
+                        <!-- 紧张度指标 -->
+                        <div class="tension-bar-container">
+                            <div class="tension-label">
+                                <span>紧张度</span>
+                                <span>4/10</span>
+                            </div>
+                            <div class="tension-bar">
+                                <div class="tension-fill medium" style="width: 40%"></div>
+                            </div>
+                        </div>
+                        <!-- 改进建议 -->
+                        <div class="suggestions-list">
+                            <div class="suggestion-item">
+                                <div class="suggestion-icon success">
+                                    <svg viewBox="0 0 24 24" fill="#22c55e"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                </div>
+                                <div class="suggestion-content">
+                                    <div class="suggestion-title">情感铺垫到位</div>
+                                    <div class="suggestion-text">月下对话氛围营造成功</div>
+                                </div>
+                            </div>
+                            <div class="suggestion-item">
+                                <div class="suggestion-icon info">
+                                    <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                                </div>
+                                <div class="suggestion-content">
+                                    <div class="suggestion-title">角色关系</div>
+                                    <div class="suggestion-text">可进一步揭示神秘女子的背景</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="edit-btn" onclick="editScene(event)">
+                    <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                </div>
+            `;
+            grid.appendChild(newCard);
+
+            // 逐字显示
+            const contentDiv = newCard.querySelector('#streamingContent');
+            let charIndex = 0;
+            
+            streamInterval = setInterval(() => {
+                if (charIndex < newSceneContent.length) {
+                    contentDiv.innerHTML = newSceneContent.substring(0, charIndex + 1);
+                    charIndex++;
+                    
+                    // 每50个字添加一条日志
+                    if (charIndex % 50 === 0) {
+                        addLog({
+                            type: 'stream',
+                            message: `正在生成对话内容... (${charIndex}字)`,
+                            details: { progress: Math.round((charIndex / newSceneContent.length) * 100) + '%' }
+                        });
+                    }
+                } else {
+                    clearInterval(streamInterval);
+                    isStreaming = false;
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z"/></svg> 开始生成';
+                    indicator.classList.remove('active');
+                    
+                    // 更新场景计数
+                    const count = document.querySelectorAll('.scene-card').length;
+                    document.getElementById('sceneCount').textContent = '共 ' + count + ' 个场景';
+                    
+                    // 添加完成日志
+                    addLog({
+                        type: 'complete',
+                        message: '场景4生成完成，已添加到剧本',
+                        details: { sceneId: newCard.dataset.id, title: '场景4：月夜对话' }
+                    });
+                }
+            }, 20);
+        }
+
+        // 添加日志
+        function addLog(logData) {
+            const list = document.getElementById('changelogList');
+            const logItem = document.createElement('div');
+            
+            let typeClass = '';
+            if (logData.type === 'complete') {
+                typeClass = 'type-complete';
+            } else if (logData.type === 'decision') {
+                typeClass = 'type-decision';
+            }
+            
+            logItem.className = 'log-item new ' + typeClass;
+            logItem.innerHTML = `
+                <div class="log-content">
+                    <div class="log-title">${logData.message}</div>
+                    <div class="log-time">${new Date().toLocaleTimeString()}</div>
+                </div>
+            `;
+            logItem.dataset.details = JSON.stringify(logData.details);
+            logItem.onclick = () => showLogDetail(logItem);
+            list.insertBefore(logItem, list.firstChild);
+            
+            // 限制日志数量
+            if (list.children.length > 10) {
+                list.removeChild(list.lastChild);
+            }
+        }
+
+        // 显示日志详情
+        function showLogDetail(element) {
+            const details = element.dataset.details ? JSON.parse(element.dataset.details) : {};
+            const title = element.querySelector('.log-title').textContent;
+            const time = element.querySelector('.log-time').textContent;
+            
+            console.log('日志详情:', {
+                title: title,
+                time: time,
+                details: details
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import time
 from flask import Flask, render_template, request, jsonify, redirect, url_for
 import os
 import json
@@ -84,6 +85,10 @@ current_user = None
 def index():
     return render_template('index.html')
 
+@app.route('/landing')
+def landing():
+    return render_template('landing.html')
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     global current_user
@@ -143,6 +148,17 @@ def save_script():
         json.dump(content, f, ensure_ascii=False, indent=2)
     
     return jsonify({'success': True})
+
+@app.route('/api/convert', methods=['POST'])
+def convert_novel():
+    data = request.json
+    print('收到转换请求:', data)
+    
+    return jsonify({
+        'success': True,
+        'message': '转换任务已提交',
+        'task_id': 'task_' + str(int(time.time()))
+    })
 
 @app.route('/api/generate-scene', methods=['POST'])
 def generate_scene():
@@ -239,6 +255,60 @@ def analyze_text_style(text):
         "mood": top_mood,
         "description": genre_descriptions[top_genre]
     }
+
+@app.route('/import')
+def import_novel():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('import.html')
+
+@app.route('/ai-convert')
+def ai_convert():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('ai-convert.html', user=current_user)
+
+@app.route('/advisor')
+def advisor():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('advisor.html', user=current_user)
+
+@app.route('/writing-advisor')
+def writing_advisor():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('writing-advisor.html', user=current_user)
+
+@app.route('/story-visualization')
+def story_visualization():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('story-visualization.html', user=current_user)
+
+@app.route('/task-list')
+def task_list():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('task-list.html', user=current_user)
+
+@app.route('/cloud-sync')
+def cloud_sync():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('cloud-sync.html', user=current_user)
+
+@app.route('/preferences')
+def preferences():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('preferences.html', user=current_user)
+
+@app.route('/help-center')
+def help_center():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('help-center.html', user=current_user)
 
 @app.route('/logout')
 def logout():
