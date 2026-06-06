@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>编剧顾问 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --bg-card: #ffffff;
+            --bg-text-area: #fefce8;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --border-color: #e2e8f0;
+            --hover-bg: #f8fafc;
+            --accent-color: #f59e0b;
+            --accent-hover: #d97706;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --scrollbar-track: rgba(0, 0, 0, 0.05);
+            --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-sidebar: #1e293b;
+            --bg-card: #1e293b;
+            --bg-text-area: #1e1e2f;
+            --text-primary: #e2e8f0;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --hover-bg: rgba(255, 255, 255, 0.05);
+            --accent-color: #f59e0b;
+            --accent-hover: #d97706;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --scrollbar-track: rgba(255, 255, 255, 0.05);
+            --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; 
+            background: var(--bg-primary); 
+            min-height: 100vh; 
+            display: flex; 
+            color: var(--text-primary);
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* 侧边栏 */
+        .sidebar { 
+            width: 260px; 
+            min-width: 260px; 
+            background: var(--bg-sidebar); 
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+            border-right: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .sidebar-header { 
+            padding: 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+        }
+        .sidebar-logo { 
+            width: 36px; 
+            height: 36px; 
+            background: linear-gradient(135deg, #f59e0b, #d97706); 
+            border-radius: 10px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+        }
+        .sidebar-logo svg { width: 20px; height: 20px; fill: white; }
+        .sidebar-brand { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .sidebar-content { flex: 1; padding: 1rem 0; overflow-y: auto; }
+        .sidebar-section { margin-bottom: 1.5rem; }
+        .sidebar-section-title { 
+            padding: 0.5rem 1.5rem; 
+            font-size: 0.75rem; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+            color: var(--text-muted); 
+        }
+        .sidebar-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+            padding: 0.75rem 1.5rem; 
+            color: var(--text-secondary); 
+            cursor: pointer; 
+            transition: all 0.2s; 
+        }
+        .sidebar-item:hover { background: var(--hover-bg); color: var(--text-primary); }
+        .sidebar-item.active { 
+            background: rgba(245,158,11,0.1); 
+            color: var(--accent-color); 
+            border-right: 3px solid var(--accent-color); 
+        }
+        .sidebar-item-icon { width: 20px; height: 20px; }
+        .sidebar-user { 
+            padding: 1rem 1.5rem; 
+            border-top: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            gap: 0.75rem; 
+        }
+        .user-avatar { 
+            width: 36px; 
+            height: 36px; 
+            background: linear-gradient(135deg, #8b5cf6, #6366f1); 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: 600; 
+            color: white;
+        }
+        .theme-toggle {
+            padding: 0.5rem 1rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0 1rem 1rem;
+        }
+        .theme-toggle:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* 主内容区 */
+        .main-content { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+        }
+        .topbar { 
+            background: var(--bg-card); 
+            padding: 1rem 2rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+        }
+        .topbar-title { font-size: 1.5rem; font-weight: 600; color: var(--text-primary); }
+
+        /* 左右两栏布局 */
+        .advisor-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* 左侧面板 */
+        .left-panel {
+            width: 35%;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            background: var(--bg-card);
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-text-area);
+        }
+        .panel-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* 当前场景卡片 */
+        .current-scene-card {
+            margin: 1rem;
+            padding: 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.3s;
+        }
+        .scene-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 0.75rem;
+        }
+        .scene-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        .scene-preview {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: var(--hover-bg);
+            border-radius: 8px;
+            max-height: 80px;
+            overflow: hidden;
+        }
+        .scene-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .action-btn {
+            flex: 1;
+            padding: 0.5rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+        }
+        .action-btn:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* 剧本结构树 */
+        .script-tree {
+            flex: 1;
+            padding: 0 1rem;
+            overflow-y: auto;
+        }
+        .tree-container {
+            list-style: none;
+            padding: 0;
+        }
+        .tree-item {
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .tree-item:hover {
+            background: var(--hover-bg);
+        }
+        .tree-item.active {
+            background: rgba(245,158,11,0.15);
+            color: var(--accent-color);
+        }
+        .tree-item.chapter {
+            font-weight: 600;
+            margin-top: 0.5rem;
+        }
+        .tree-item.scene {
+            padding-left: 2rem;
+            font-size: 0.9rem;
+        }
+        .tree-icon {
+            width: 16px;
+            height: 16px;
+            opacity: 0.6;
+        }
+        .expand-icon {
+            transition: transform 0.2s;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .expand-icon.expanded {
+            transform: rotate(90deg);
+        }
+
+        /* 刷新按钮 */
+        .refresh-section {
+            padding: 1rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .refresh-btn {
+            width: 100%;
+            padding: 0.5rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .refresh-btn:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* 右侧面板 */
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-primary);
+        }
+        .chat-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-card);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chat-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .context-indicator {
+            font-size: 0.85rem;
+            color: var(--accent-color);
+            background: rgba(245,158,11,0.1);
+            padding: 0.375rem 0.75rem;
+            border-radius: 20px;
+        }
+
+        /* 消息区域 */
+        .messages-area {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .message {
+            display: flex;
+            gap: 0.75rem;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .message.ai {
+            align-self: flex-start;
+        }
+        .message.system {
+            align-self: center;
+            background: var(--hover-bg);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+        .user .avatar {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        }
+        .ai .avatar {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+        .message-bubble {
+            max-width: 70%;
+            padding: 0.75rem 1rem;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        .user .message-bubble {
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px 16px 4px 16px;
+            color: var(--text-primary);
+        }
+        .ai .message-bubble {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px 16px 16px 4px;
+            color: var(--text-primary);
+            box-shadow: var(--shadow-sm);
+        }
+        .ai .message-bubble .content {
+            white-space: pre-wrap;
+        }
+        .ai .message-bubble .content :deep(p) {
+            margin-bottom: 0.5rem;
+        }
+        .ai .message-bubble .content :deep(p:last-child) {
+            margin-bottom: 0;
+        }
+        .ai .message-bubble :deep(strong) {
+            color: var(--accent-color);
+        }
+        .ai .message-bubble :deep(ul),
+        .ai .message-bubble :deep(ol) {
+            padding-left: 1.5rem;
+            margin: 0.5rem 0;
+        }
+        .ai .message-bubble :deep(li) {
+            margin-bottom: 0.25rem;
+        }
+        .ai .message-bubble :deep(code) {
+            background: var(--hover-bg);
+            padding: 0.125rem 0.375rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        .ai .message-bubble :deep(blockquote) {
+            border-left: 3px solid var(--accent-color);
+            padding-left: 0.75rem;
+            margin: 0.5rem 0;
+            color: var(--text-secondary);
+        }
+        .adopt-btn {
+            margin-top: 0.5rem;
+            padding: 0.375rem 0.75rem;
+            background: rgba(245,158,11,0.1);
+            border: none;
+            border-radius: 6px;
+            color: var(--accent-color);
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .adopt-btn:hover {
+            background: var(--accent-color);
+            color: white;
+        }
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 0.5rem;
+        }
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+            40% { opacity: 1; transform: scale(1); }
+        }
+
+        /* 快捷建议 */
+        .quick-suggestions {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .suggestion-btn {
+            padding: 0.5rem 1rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .suggestion-btn:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* 输入区域 */
+        .input-area {
+            padding: 1rem 1.5rem;
+            background: var(--bg-card);
+            border-top: 1px solid var(--border-color);
+        }
+        .input-container {
+            display: flex;
+            gap: 0.75rem;
+        }
+        textarea {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            resize: none;
+            min-height: 48px;
+            max-height: 120px;
+            overflow-y: auto;
+            transition: all 0.2s;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(245,158,11,0.1);
+        }
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+        .send-btn {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+        .send-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+        }
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb); opacity: 0.8; }
+
+        /* 响应式 */
+        @media (max-width: 1024px) {
+            .left-panel { width: 40%; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 100; transform: translateX(-100%); }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .advisor-layout { flex-direction: column; }
+            .left-panel { width: 100%; height: 40vh; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .right-panel { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg></div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+        <div class="sidebar-content">
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item" onclick="window.location.href='/dashboard'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    <span>我的合集</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/import'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                    <span>导入小说</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/ai-convert'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    <span>AI转换</span>
+                </div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+                    <span>编剧顾问</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item" onclick="window.location.href='/story-visualization'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                    <span>故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/task-list'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                    <span>任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/cloud-sync'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+                    <span>云端同步</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="window.location.href='/preferences'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/help-center'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                    <span>帮助中心</span>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-user">
+            <div class="user-avatar">D</div>
+            <div>
+                <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">demo</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">创作者</div>
+            </div>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()" id="themeToggle">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+            </svg>
+            <span id="themeText">跟随系统</span>
+        </button>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <header class="topbar">
+            <h1 class="topbar-title">编剧顾问</h1>
+        </header>
+
+        <div class="advisor-layout">
+            <!-- 左侧面板 -->
+            <div class="left-panel">
+                <div class="panel-header">
+                    <div class="panel-title">剧本上下文</div>
+                </div>
+
+                <!-- 当前场景卡片 -->
+                <div class="current-scene-card" id="currentSceneCard">
+                    <div class="scene-name" id="sceneName">场景1：城门外</div>
+                    <div class="scene-meta">
+                        <div class="meta-item">
+                            <svg class="tree-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z"/></svg>
+                            <span id="sceneLocation">金陵城·城门外</span>
+                        </div>
+                        <div class="meta-item">
+                            <svg class="tree-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+                            <span id="sceneTime">白天</span>
+                        </div>
+                    </div>
+                    <div class="scene-meta">
+                        <div class="meta-item">
+                            <svg class="tree-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                            <span id="sceneCharacters">沈浪</span>
+                        </div>
+                    </div>
+                    <div class="scene-preview" id="scenePreview">
+                        (镜头缓缓推进，展现金陵城雄伟的城门。阳光洒在古老的城墙上，斑驳陆离。)<br><br>
+                        <strong>沈浪</strong>：(背着铁剑，站在城门口，望着远方)终于到了...
+                    </div>
+                    <div class="scene-actions">
+                        <button class="action-btn" onclick="analyzeScene()">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
+                            分析此场景
+                        </button>
+                        <button class="action-btn" onclick="sendToAdvisor()">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                            发送到顾问
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 剧本结构树 -->
+                <div class="script-tree">
+                    <ul class="tree-container" id="scriptTree"></ul>
+                </div>
+
+                <!-- 刷新按钮 -->
+                <div class="refresh-section">
+                    <button class="refresh-btn" onclick="refreshScriptData()">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                        刷新剧本数据
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧面板 -->
+            <div class="right-panel">
+                <!-- 聊天头部 -->
+                <div class="chat-header">
+                    <div class="chat-title">🤖 编剧顾问</div>
+                    <div class="context-indicator" id="contextIndicator">当前讨论：场景「城门外」</div>
+                </div>
+
+                <!-- 快捷建议 -->
+                <div class="quick-suggestions">
+                    <button class="suggestion-btn" onclick="quickSuggest('分析节奏')">分析节奏</button>
+                    <button class="suggestion-btn" onclick="quickSuggest('优化对话')">优化对话</button>
+                    <button class="suggestion-btn" onclick="quickSuggest('角色背景建议')">角色背景建议</button>
+                    <button class="suggestion-btn" onclick="quickSuggest('下一场衔接')">下一场衔接</button>
+                </div>
+
+                <!-- 消息区域 -->
+                <div class="messages-area" id="messagesArea">
+                    <!-- 欢迎消息 -->
+                    <div class="message ai">
+                        <div class="avatar">🤖</div>
+                        <div class="message-bubble">
+                            <div class="content">
+                                你好！我是你的编剧顾问。我可以帮助你分析剧本、优化对话、构思角色背景，以及探讨场景衔接。<br><br>
+                                你可以：
+                                <ul>
+                                    <li>分析当前场景的节奏和结构</li>
+                                    <li>优化角色对话，使其更加生动</li>
+                                    <li>为角色设计丰富的背景故事</li>
+                                    <li>探讨场景之间的过渡衔接</li>
+                                </ul>
+                                <br>
+                                开始讨论你的剧本吧！
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 输入区域 -->
+                <div class="input-area">
+                    <div class="input-container">
+                        <textarea id="messageInput" placeholder="输入你的问题或想法..." onkeydown="handleKeyDown(event)"></textarea>
+                        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h4l3 3 3-3h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                            发送
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 主题相关
+        let currentTheme = 'system';
+
+        function toggleTheme() {
+            const themeText = document.getElementById('themeText');
+            
+            if (currentTheme === 'system') {
+                currentTheme = 'dark';
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeText.textContent = '暗色模式';
+            } else if (currentTheme === 'dark') {
+                currentTheme = 'light';
+                document.documentElement.removeAttribute('data-theme');
+                themeText.textContent = '亮色模式';
+            } else {
+                currentTheme = 'system';
+                applySystemTheme();
+                themeText.textContent = '跟随系统';
+            }
+        }
+
+        function applySystemTheme() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (prefersDark) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+        }
+
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            if (currentTheme === 'system') {
+                applySystemTheme();
+            }
+        });
+
+        applySystemTheme();
+
+        // 剧本数据
+        const scriptTreeData = [
+            { 
+                type: "chapter", 
+                name: "第一章 初入江湖", 
+                scenes: [
+                    { id: "s1", name: "场景1：城门外", location: "金陵城·城门外", time: "白天", characters: "沈浪", preview: "(镜头缓缓推进，展现金陵城雄伟的城门。阳光洒在古老的城墙上，斑驳陆离。)<br><br><strong>沈浪</strong>：(背着铁剑，站在城门口，望着远方)终于到了..." },
+                    { id: "s2", name: "场景2：醉仙楼内", location: "醉仙楼·大堂", time: "傍晚", characters: "沈浪、神秘女子、王胖子", preview: "(醉仙楼内人声鼎沸，酒香四溢。沈浪坐在角落，白衣女子独自品茶。)<br><br><strong>店小二</strong>：(热情地)客官，要点什么？" }
+                ] 
+            },
+            { 
+                type: "chapter", 
+                name: "第二章 风云再起", 
+                scenes: [
+                    { id: "s3", name: "场景3：冲突爆发", location: "醉仙楼·大堂", time: "傍晚", characters: "沈浪、神秘女子、王胖子", preview: "(王胖子带着打手闯入，气势汹汹。)<br><br><strong>王胖子</strong>：(嚣张地)把最好的包间腾出来！" },
+                    { id: "s4", name: "场景4：月夜对话", location: "秦淮河畔", time: "夜晚", characters: "沈浪、神秘女子", preview: "(月光如水，洒在秦淮河上。沈浪与神秘女子并肩而立，远处传来悠扬的笛声。)<br><br><strong>沈浪</strong>：多谢姑娘刚才出手相助。" }
+                ] 
+            },
+            { 
+                type: "chapter", 
+                name: "第三章 阴谋初现", 
+                scenes: [
+                    { id: "s5", name: "场景5：神秘来客", location: "悦来客栈", time: "深夜", characters: "沈浪、神秘女子、黑衣人", preview: "(深夜，悦来客栈内一片寂静。突然，窗外闪过一道黑影。)<br><br><strong>沈浪</strong>：(警觉地)谁？" }
+                ] 
+            }
+        ];
+
+        let currentSceneId = 's1';
+
+        // 渲染剧本结构树
+        function renderScriptTree() {
+            const treeContainer = document.getElementById('scriptTree');
+            treeContainer.innerHTML = '';
+
+            scriptTreeData.forEach(chapter => {
+                const chapterItem = document.createElement('li');
+                chapterItem.className = 'tree-item chapter';
+                chapterItem.innerHTML = `
+                    <span class="expand-icon" onclick="toggleChapter(this)">▶</span>
+                    <svg class="tree-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                    <span>${chapter.name}</span>
+                `;
+
+                const scenesList = document.createElement('ul');
+                scenesList.className = 'tree-container';
+                scenesList.style.display = 'block';
+
+                chapter.scenes.forEach(scene => {
+                    const sceneItem = document.createElement('li');
+                    sceneItem.className = `tree-item scene ${scene.id === currentSceneId ? 'active' : ''}`;
+                    sceneItem.dataset.sceneId = scene.id;
+                    sceneItem.innerHTML = `
+                        <svg class="tree-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+                        <span>${scene.name}</span>
+                    `;
+                    sceneItem.onclick = () => selectScene(scene);
+                    scenesList.appendChild(sceneItem);
+                });
+
+                chapterItem.appendChild(scenesList);
+                treeContainer.appendChild(chapterItem);
+            });
+        }
+
+        function toggleChapter(element) {
+            element.classList.toggle('expanded');
+            const nextSibling = element.nextElementSibling?.nextElementSibling;
+            if (nextSibling) {
+                nextSibling.style.display = nextSibling.style.display === 'none' ? 'block' : 'none';
+            }
+        }
+
+        // 选择场景
+        function selectScene(scene) {
+            currentSceneId = scene.id;
+            
+            // 更新当前场景卡片
+            document.getElementById('sceneName').textContent = scene.name;
+            document.getElementById('sceneLocation').textContent = scene.location;
+            document.getElementById('sceneTime').textContent = scene.time;
+            document.getElementById('sceneCharacters').textContent = scene.characters;
+            document.getElementById('scenePreview').innerHTML = scene.preview;
+
+            // 更新上下文指示器
+            document.getElementById('contextIndicator').textContent = `当前讨论：场景「${scene.name.replace(/场景\d+：/, '')}」`;
+
+            // 更新树节点高亮
+            document.querySelectorAll('.tree-item.scene').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelector(`[data-scene-id="${scene.id}"]`).classList.add('active');
+
+            // 添加系统消息
+            addSystemMessage(`📌 当前上下文已切换到场景『${scene.name.replace(/场景\d+：/, '')}』`);
+        }
+
+        // 添加系统消息
+        function addSystemMessage(text) {
+            const messagesArea = document.getElementById('messagesArea');
+            const systemMessage = document.createElement('div');
+            systemMessage.className = 'message system';
+            systemMessage.textContent = text;
+            messagesArea.appendChild(systemMessage);
+            scrollToBottom();
+        }
+
+        // 分析场景
+        function analyzeScene() {
+            sendMessageDirect(`请分析当前场景「${document.getElementById('sceneName').textContent}」的节奏、人物动机和戏剧张力。`);
+        }
+
+        // 发送到顾问
+        function sendToAdvisor() {
+            sendMessageDirect(`请分析当前场景「${document.getElementById('sceneName').textContent}」`);
+        }
+
+        // 快捷建议
+        function quickSuggest(text) {
+            document.getElementById('messageInput').value = text;
+            sendMessage();
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            input.value = '';
+            addUserMessage(message);
+            sendMessageDirect(message);
+        }
+
+        function sendMessageDirect(message) {
+            // 禁用发送按钮
+            document.getElementById('sendBtn').disabled = true;
+
+            // 添加AI正在输入的指示器
+            const messagesArea = document.getElementById('messagesArea');
+            const typingIndicator = document.createElement('div');
+            typingIndicator.className = 'message ai';
+            typingIndicator.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-bubble">
+                    <div class="typing-indicator">
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                    </div>
+                </div>
+            `;
+            messagesArea.appendChild(typingIndicator);
+            scrollToBottom();
+
+            // 模拟AI回复
+            setTimeout(() => {
+                messagesArea.removeChild(typingIndicator);
+                
+                const response = generateResponse(message);
+                addAIMessage(response);
+                
+                // 重新启用发送按钮
+                document.getElementById('sendBtn').disabled = false;
+            }, 500);
+        }
+
+        // 生成AI回复
+        function generateResponse(message) {
+            const lowerMessage = message.toLowerCase();
+            
+            if (lowerMessage.includes('节奏') || lowerMessage.includes('分析')) {
+                return `## 场景节奏分析
+
+**整体节奏：** 当前场景采用了较为舒缓的开场节奏，通过环境描写和角色独白来建立氛围。
+
+**节奏曲线：**
+- **开场（0-30秒）：** 环境铺垫，镜头缓缓推进，建立场景基调
+- **角色出场（30-60秒）：** 沈浪登场，展示人物状态
+- **内心独白（60-90秒）：** 揭示角色动机和目标
+
+**建议优化：**
+1. 可以适当增加一些环境音效（如风声、人声鼎沸）来增强沉浸感
+2. 考虑加入一个小的冲突点（如路人碰撞）来加快节奏
+3. 沈浪的台词可以更简练，通过动作描写来传达情感
+
+**戏剧张力：** 当前张力较低，适合作为章节开场，可以为后续冲突做铺垫。`;
+            }
+
+            if (lowerMessage.includes('对话') || lowerMessage.includes('台词')) {
+                return `## 对话优化建议
+
+**当前对话分析：**
+- 对话简洁明了，符合武侠风格
+- 角色性格通过简短台词得以体现
+
+**优化建议：**
+
+1. **增加潜台词：**
+\`\`\`
+沈浪：(背着铁剑，站在城门口，望着远方)终于...到了...
+\`\`\`
+通过停顿来表现角色内心的感慨
+
+2. **加入动作描写：**
+\`\`\`
+沈浪：(轻轻抚摸着剑鞘上的纹路，目光深邃)金陵城...我来了
+\`\`\`
+
+3. **增加环境互动：**
+\`\`\`
+沈浪：(随手接过小贩递来的茶水，一饮而尽)老板，城内可有好去处？
+\`\`\`
+
+**注意事项：**
+- 武侠风格注重意境，对话不宜过长
+- 通过动作和神态描写来丰富人物塑造
+- 保留古风韵味，避免现代词汇`;
+            }
+
+            if (lowerMessage.includes('角色') || lowerMessage.includes('背景')) {
+                return `## 角色背景构建建议
+
+**沈浪背景设定方向：**
+
+### 身份推测
+- **将门之后？** 铁剑可能是祖传之物，家族曾有辉煌历史
+- **隐世高手传人？** 年纪轻轻却有不凡气度，可能有隐秘师承
+- **身负血海深仇？** 孤身一人闯荡江湖，眼神中透露出超越年龄的沧桑
+
+### 人物弧线设计
+**第一阶段：** 初出茅庐，单纯善良，相信正义
+**第二阶段：** 遭遇挫折，认识江湖险恶
+**第三阶段：** 成长蜕变，找到自己的道
+
+### 角色关系网
+- **神秘女子：** 设定为沈浪的命运羁绊者
+- **王胖子：** 初期小反派，后期可能成为笑料担当
+- **隐藏boss：** 与沈浪身世之谜有关联
+
+### 细节建议
+- 给铁剑起一个名字（如"锈龙"、"残虹"）
+- 设计一个独特的习惯性动作
+- 设定一个不为人知的弱点或秘密`;
+            }
+
+            if (lowerMessage.includes('衔接') || lowerMessage.includes('过渡')) {
+                return `## 场景衔接建议
+
+**当前场景结尾：** 沈浪抵达金陵城门口
+
+**下一场衔接方式：**
+
+### 方式一：直接切入
+\`\`\`
+(镜头一转，醉仙楼内)
+
+店小二：客官，里面请！
+\`\`\`
+
+### 方式二：蒙太奇过渡
+\`\`\`
+(沈浪的脚步特写 → 城门渐渐远去 → 醉仙楼招牌特写)
+
+旁白：金陵城内，醉仙楼是江湖人聚集之地...
+\`\`\`
+
+### 方式三：悬念钩子
+\`\`\`
+沈浪：(刚要进城，忽然停下脚步)
+
+(远处传来女子的惊呼声)
+
+沈浪：(眉头微蹙)嗯？
+\`\`\`
+
+### 节奏匹配
+- 保持舒缓→紧张的节奏曲线
+- 通过场景切换来控制故事节奏
+- 确保场景之间有因果联系或情绪延续`;
+            }
+
+            return `## 综合建议
+
+感谢你的提问！关于这个场景，我有以下几点思考：
+
+**1. 场景定位**
+这是一个典型的开场场景，主要功能是：
+- 建立世界观和时代背景
+- introduce主要角色
+- 奠定故事基调
+
+**2. 核心元素**
+- **地点：** 金陵城·城门外（繁华与江湖气息的交汇点）
+- **时间：** 白天（适合展示场景细节）
+- **人物：** 沈浪（主角首次登场）
+
+**3. 可拓展方向**
+- 增加环境细节描写（气味、声音、人群状态）
+- 暗示后续剧情线索（远处的烟尘、神秘人物的一瞥）
+- 通过小互动展现角色性格（帮助路人、观察细节）
+
+**4. 改编建议**
+如果要将这段文字改编成剧本，可以：
+- 设计一个标志性的镜头开场
+- 用环境音效来增强沉浸感
+- 通过角色的微表情传达内心活动
+
+你想深入探讨哪个方面呢？`;
+        }
+
+        // 添加用户消息
+        function addUserMessage(text) {
+            const messagesArea = document.getElementById('messagesArea');
+            const message = document.createElement('div');
+            message.className = 'message user';
+            message.innerHTML = `
+                <div class="avatar">👤</div>
+                <div class="message-bubble">${escapeHtml(text)}</div>
+            `;
+            messagesArea.appendChild(message);
+            scrollToBottom();
+        }
+
+        // 添加AI消息
+        function addAIMessage(text) {
+            const messagesArea = document.getElementById('messagesArea');
+            const message = document.createElement('div');
+            message.className = 'message ai';
+            message.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-bubble">
+                    <div class="content" id="ai-content-${Date.now()}"></div>
+                    <button class="adopt-btn" onclick="adoptSuggestion()">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14l-5-5 1.41-1.41L11 14.17l7.59-7.59L20 8l-9 9z"/></svg>
+                        采纳建议
+                    </button>
+                </div>
+            `;
+            messagesArea.appendChild(message);
+            scrollToBottom();
+
+            // 流式打字机效果
+            const contentDiv = message.querySelector('.content');
+            const htmlContent = marked.parse(text);
+            let charIndex = 0;
+            
+            const typeInterval = setInterval(() => {
+                if (charIndex < htmlContent.length) {
+                    contentDiv.innerHTML = htmlContent.substring(0, charIndex + 1);
+                    charIndex++;
+                    scrollToBottom();
+                } else {
+                    clearInterval(typeInterval);
+                }
+            }, 15);
+        }
+
+        // 采纳建议
+        function adoptSuggestion() {
+            alert('已采纳建议（演示模式）');
+        }
+
+        // 滚动到底部
+        function scrollToBottom() {
+            const messagesArea = document.getElementById('messagesArea');
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        // 处理键盘事件
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // 刷新剧本数据
+        function refreshScriptData() {
+            renderScriptTree();
+            addSystemMessage('🔄 剧本数据已刷新');
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 初始化
+        renderScriptTree();
+    </script>
+</body>
+</html>
