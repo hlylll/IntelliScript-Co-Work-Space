@@ -1,0 +1,30 @@
+{
+  "analysis": {
+    "chapters": [
+      {
+        "title": "第一章 雨夜",
+        "preview": "窗外的雨下得很大，敲打着玻璃窗，发出沉闷的声响。林雨坐在书桌前，手中的钢笔在纸上划过，留下一行行字迹\"又下雨了。\"他自言自语道。三年前的那个雨夜，也是这样的天气。他永远记得那一天发生的事情。\"咚咚咚...\""
+      }
+    ],
+    "characters": [
+      {
+        "name": "主角",
+        "role_position": "主角",
+        "description": "故事的主要人物"
+      }
+    ],
+    "scenes": [
+      {
+        "summary": "故事的开场场景",
+        "location": "未知地点",
+        "involved_characters": [
+          "主角"
+        ]
+      }
+    ]
+  },
+  "script_yaml": "scenes:\n  - title: 场景1\n    location: 未知地点\n    description: 故事的开场场景\n    dialogue:\n      - character: 主角\n        lines: []",
+  "file_name": "test_novel.txt",
+  "text_length": 246,
+  "created_at": 1780834817.1438165
+}

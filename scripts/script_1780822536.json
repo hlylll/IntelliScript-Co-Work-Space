@@ -1,0 +1,27 @@
+{
+  "title": "废柴少年",
+  "author": "未知作者",
+  "scenes": [
+    {
+      "id": 1,
+      "title": "第1章 废柴少年 - 场景1",
+      "location": "待识别地点",
+      "characters": [],
+      "content": "(镜头展现当前场景：苍梧域，青云宗，演武场寒风凛冽。少年林玄垂手立在台中央，衣衫单薄破败，周身灵气稀...)",
+      "analysis": {
+        "tension": {
+          "level": "low",
+          "score": 1,
+          "label": "低"
+        },
+        "sentiment": "negative",
+        "suggestions": [
+          "【对话建议】可以增加角色对话，让场景更加生动。"
+        ]
+      }
+    }
+  ],
+  "style": "standard",
+  "scene_split": "auto",
+  "dialogue_detect": "auto"
+}

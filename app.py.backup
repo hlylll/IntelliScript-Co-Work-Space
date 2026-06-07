@@ -1,0 +1,1150 @@
+import time
+import re
+from flask import Flask, render_template, request, jsonify, redirect, url_for
+import os
+import json
+import sys
+import docx
+from dashscope import Generation
+from difflib import SequenceMatcher
+
+# 添加agent目录到路径
+sys.path.append(os.path.join(os.path.dirname(__file__), 'agent'))
+from script_agent import get_agent_response, reset_agent
+
+# 通义千问API调用
+def call_qianwen(prompt, max_tokens=2048):
+    """调用通义千问模型"""
+    try:
+        # 尝试从环境变量或配置文件获取API密钥
+        api_key = os.environ.get('DASHSCOPE_API_KEY')
+        
+        if not api_key:
+            # 尝试从配置文件读取
+            try:
+                from config import DASHSCOPE_API_KEY
+                api_key = DASHSCOPE_API_KEY
+            except ImportError:
+                pass
+        
+        if not api_key or api_key == 'your-api-key-here':
+            print("警告：未配置通义千问API密钥，请在config.py中设置DASHSCOPE_API_KEY")
+            return None
+        
+        # 设置API密钥
+        import dashscope
+        dashscope.api_key = api_key
+        
+        response = Generation.call(
+            model='qwen-max',
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=0.7,
+            top_p=0.8
+        )
+        
+        if response.status_code == 200:
+            # 尝试多种响应结构
+            if hasattr(response.output, 'text') and response.output.text:
+                return response.output.text
+            elif hasattr(response.output, 'choices') and response.output.choices:
+                choice = response.output.choices[0]
+                if hasattr(choice, 'message') and hasattr(choice.message, 'content'):
+                    return choice.message.content
+            return str(response.output)
+        else:
+            print(f"API调用失败: {response}")
+            return None
+    except Exception as e:
+        print(f"调用通义千问时出错: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return None
+
+# 文本提取函数
+def extract_text_from_file(file_path):
+    """从文件中提取纯文本"""
+    _, ext = os.path.splitext(file_path)
+    
+    if ext.lower() == '.txt':
+        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            return f.read()
+    elif ext.lower() == '.docx':
+        doc = docx.Document(file_path)
+        return '\n\n'.join([para.text for para in doc.paragraphs])
+    elif ext.lower() == '.pdf':
+        # PDF支持需要安装PyPDF2或pypdf模块
+        try:
+            import PyPDF2
+            text = ''
+            with open(file_path, 'rb') as f:
+                reader = PyPDF2.PdfReader(f)
+                for page in reader.pages:
+                    text += page.extract_text() + '\n\n'
+            return text
+        except ImportError:
+            print("警告：PyPDF2模块未安装，无法处理PDF文件")
+            return None
+    else:
+        return None
+
+# 文本分块
+def chunk_text(text, chunk_size=4000, overlap=200):
+    """将文本分块，保留完整段落"""
+    chunks = []
+    start = 0
+    text_length = len(text)
+    
+    while start < text_length:
+        end = min(start + chunk_size, text_length)
+        
+        # 找到最近的段落结束位置
+        if end < text_length:
+            # 优先找到空行作为分隔
+            newline_pos = text.rfind('\n\n', start, end)
+            if newline_pos != -1 and newline_pos > start + chunk_size // 2:
+                end = newline_pos
+            else:
+                # 否则找到最近的句号或换行
+                period_pos = text.rfind('。', start, end)
+                newline_pos = text.rfind('\n', start, end)
+                if period_pos > newline_pos:
+                    end = period_pos + 1
+                else:
+                    end = newline_pos
+        
+        chunk = text[start:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        
+        # 计算下一个起始位置（考虑重叠）
+        start = end - overlap
+        if start <= 0 or start >= text_length:
+            start = end
+    
+    return chunks
+
+# 小说结构解析
+def analyze_novel(text):
+    """调用AI分析小说结构"""
+    prompt = """你是一个专业的小说分析助手。请分析以下小说文本，提取出：
+
+章节列表（标题+150字内的预览）
+
+主要角色（姓名、角色定位、一句话描述）
+
+场景清单（按情节自然划分，每个场景给出：摘要、地点、涉及角色）
+请只输出一个JSON对象，不要有其他文字。格式严格如下：
+{"chapters":[],"characters":[],"scenes":[]}
+
+小说文本：
+""" + text[:5000]
+    
+    print(f"analyze_novel: 调用AI分析，文本长度: {len(text[:5000])}")
+    response = call_qianwen(prompt, max_tokens=2048)
+    
+    print(f"analyze_novel: AI响应状态: {'有响应' if response else '无响应'}")
+    if response:
+        print(f"analyze_novel: 响应长度: {len(response)}")
+        print(f"analyze_novel: 响应前500字符: {response[:500]}")
+        
+        try:
+            # 清理可能的额外字符
+            response_clean = response.strip()
+            print(f"analyze_novel: 清理后长度: {len(response_clean)}")
+            
+            if response_clean.startswith('```'):
+                response_clean = response_clean.split('```')[1]
+                print(f"analyze_novel: 移除代码块后长度: {len(response_clean)}")
+            
+            if response_clean.startswith('json'):
+                response_clean = response_clean[4:].strip()
+                print(f"analyze_novel: 移除json标记后长度: {len(response_clean)}")
+            
+            # 尝试找到JSON对象的边界
+            import re
+            json_match = re.search(r'\{.*\}', response_clean, re.DOTALL)
+            if json_match:
+                response_clean = json_match.group(0)
+                print(f"analyze_novel: 提取JSON后长度: {len(response_clean)}")
+            
+            result = json.loads(response_clean)
+            print(f"analyze_novel: JSON解析成功，章节数: {len(result.get('chapters', []))}")
+            
+            # 修复场景字段名称不一致的问题
+            scenes = result.get('scenes', [])
+            for scene in scenes:
+                # AI可能返回involved_characters或characters
+                if 'involved_characters' in scene and 'characters' not in scene:
+                    scene['characters'] = scene['involved_characters']
+                    del scene['involved_characters']
+            
+            return result
+            
+        except json.JSONDecodeError as e:
+            print(f"analyze_novel: JSON解析失败: {e}")
+            print(f"analyze_novel: 原始响应: {response}")
+            # 返回一个空的默认结果
+            return {'chapters': [], 'characters': [], 'scenes': []}
+    else:
+        print("analyze_novel: AI调用失败，返回None")
+        return None
+
+# 生成剧本YAML
+def generate_script_yaml(scenes):
+    """调用AI生成剧本YAML"""
+    scenes_json = json.dumps(scenes, ensure_ascii=False)
+    prompt = """你是一个资深编剧。请根据以下场景清单，为每个场景编写详细的拍摄剧本。输出YAML，格式如下：
+scenes:
+  - id: 1
+    title: "第1场 / 内/外景 / 时间 / 地点"
+    action: "▲ 用视觉化语言描述环境和动作"
+    characters: ["角色"]
+    dialogues:
+      - character: "角色名"
+        emotion: "情绪"
+        line: "台词"
+    duration_sec: 秒数
+    tension_score: 分数
+
+不要输出任何额外解释。
+
+场景清单：
+""" + scenes_json
+    
+    response = call_qianwen(prompt, max_tokens=4096)
+    if response:
+        # 清理可能的额外字符
+        response = response.strip()
+        if response.startswith('```'):
+            response = response.split('```')[1]
+        if response.startswith('yaml'):
+            response = response[4:].strip()
+        return response
+    return None
+
+# 合并角色（去重）
+def merge_characters(characters_list):
+    """合并多个解析结果的角色，去重"""
+    merged = []
+    seen_names = set()
+    
+    for chars in characters_list:
+        for char in chars:
+            name = char.get('name', '')
+            # 检查是否有相似名称
+            is_duplicate = False
+            for existing in merged:
+                if name_similarity(name, existing.get('name', '')) > 0.8:
+                    is_duplicate = True
+                    # 更新现有角色的描述
+                    if 'description' in char:
+                        existing['description'] = char['description']
+                    if 'role' in char:
+                        existing['role'] = char['role']
+                    break
+            
+            if not is_duplicate and name and name not in seen_names:
+                merged.append(char)
+                seen_names.add(name)
+    
+    # 按出现频率排序（简化处理）
+    return merged[:8]  # 返回前8个
+
+def name_similarity(a, b):
+    """计算两个名字的相似度"""
+    return SequenceMatcher(None, a, b).ratio()
+
+# 合并场景
+def merge_scenes(scenes_list):
+    """合并多个解析结果的场景"""
+    merged = []
+    scene_id = 1
+    
+    for scenes in scenes_list:
+        for scene in scenes:
+            merged.append({
+                'id': scene_id,
+                'summary': scene.get('summary', ''),
+                'location': scene.get('location', ''),
+                'characters': scene.get('characters', [])
+            })
+            scene_id += 1
+    
+    return merged
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'smart-writer-secret-key'
+
+SCRIPTS_DIR = os.path.join(os.path.dirname(__file__), 'scripts')
+os.makedirs(SCRIPTS_DIR, exist_ok=True)
+
+sample_scripts = [
+    {
+        'id': '1',
+        'title': '剑啸江湖',
+        'author': '古龙',
+        'created_at': '2024-01-15',
+        'genre': '武侠',
+        'status': '进行中',
+        'word_count': 12500
+    },
+    {
+        'id': '2',
+        'title': '星际穿越',
+        'author': '刘慈欣',
+        'created_at': '2024-01-20',
+        'genre': '科幻',
+        'status': '已完成',
+        'word_count': 28000
+    },
+    {
+        'id': '3',
+        'title': '雨夜迷踪',
+        'author': '东野圭吾',
+        'created_at': '2024-01-25',
+        'genre': '悬疑',
+        'status': '构思中',
+        'word_count': 3500
+    },
+    {
+        'id': '4',
+        'title': '夏日恋歌',
+        'author': '张爱玲',
+        'created_at': '2024-02-01',
+        'genre': '现代言情',
+        'status': '进行中',
+        'word_count': 18000
+    },
+    {
+        'id': '5',
+        'title': '大明宫词',
+        'author': '二月河',
+        'created_at': '2024-02-10',
+        'genre': '历史',
+        'status': '已完成',
+        'word_count': 45000
+    },
+    {
+        'id': '6',
+        'title': '魔法学院',
+        'author': 'J.K.罗琳',
+        'created_at': '2024-02-15',
+        'genre': '奇幻',
+        'status': '构思中',
+        'word_count': 8000
+    },
+    {
+        'id': '7',
+        'title': '都市猎人',
+        'author': '海岩',
+        'created_at': '2024-02-20',
+        'genre': '都市',
+        'status': '进行中',
+        'word_count': 22000
+    }
+]
+
+users = {
+    'demo': 'demo123'
+}
+
+current_user = None
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/landing')
+def landing():
+    return render_template('landing.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    global current_user
+    if request.method == 'POST':
+        username = request.form['username']
+        password = request.form['password']
+        if username in users and users[username] == password:
+            current_user = username
+            return redirect(url_for('dashboard'))
+        return render_template('login.html', error='用户名或密码错误')
+    return render_template('login.html')
+
+@app.route('/dashboard')
+def dashboard():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('dashboard.html', scripts=sample_scripts, user=current_user)
+
+@app.route('/script/<script_id>')
+def script_detail(script_id):
+    if not current_user:
+        return redirect(url_for('login'))
+    script = next((s for s in sample_scripts if s['id'] == script_id), None)
+    if not script:
+        return "剧本不存在", 404
+    
+    script_file = os.path.join(SCRIPTS_DIR, f"{script_id}.json")
+    if os.path.exists(script_file):
+        with open(script_file, 'r', encoding='utf-8') as f:
+            content = json.load(f)
+    else:
+        content = {
+            'title': script['title'],
+            'scenes': [
+                {
+                    'id': '1',
+                    'title': '第一幕：开场',
+                    'location': '咖啡馆',
+                    'time': '下午',
+                    'content': '（镜头缓缓推进，阳光透过落地窗洒在木质桌面上）\n\n小明：（轻轻搅拌着咖啡）今天的天气真不错。\n\n小红：（微笑）是啊，好久没这样放松过了。'
+                }
+            ]
+        }
+        with open(script_file, 'w', encoding='utf-8') as f:
+            json.dump(content, f, ensure_ascii=False, indent=2)
+    
+    return render_template('editor.html', script=script, content=content)
+
+# 文件上传API
+@app.route('/api/upload', methods=['POST'])
+def upload_novel():
+    if 'file' not in request.files:
+        return jsonify({'success': False, 'message': '未找到文件'}), 400
+    
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'success': False, 'message': '请选择文件'}), 400
+    
+    # 保存文件
+    upload_dir = os.path.join(os.path.dirname(__file__), 'uploads')
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    file_path = os.path.join(upload_dir, file.filename)
+    file.save(file_path)
+    
+    try:
+        # 提取文本
+        text = extract_text_from_file(file_path)
+        if not text:
+            return jsonify({'success': False, 'message': '无法提取文件内容'}), 400
+        
+        text_length = len(text)
+        print(f"文件内容长度: {text_length} 字")
+        
+        # 处理长文本
+        if text_length > 6000:
+            chunks = chunk_text(text, chunk_size=4000, overlap=200)
+            print(f"文本分块: {len(chunks)} 块")
+            
+            # 逐块分析
+            all_chapters = []
+            all_characters = []
+            all_scenes = []
+            
+            for i, chunk in enumerate(chunks):
+                print(f"正在分析第 {i+1}/{len(chunks)} 块...")
+                result = analyze_novel(chunk)
+                if result:
+                    if 'chapters' in result:
+                        all_chapters.extend(result['chapters'])
+                    if 'characters' in result:
+                        all_characters.append(result['characters'])
+                    if 'scenes' in result:
+                        all_scenes.append(result['scenes'])
+            
+            # 合并结果
+            merged_chapters = all_chapters[:10]  # 最多保留10章预览
+            merged_characters = merge_characters(all_characters)
+            merged_scenes = merge_scenes(all_scenes)
+            
+            analysis_result = {
+                'chapters': merged_chapters,
+                'characters': merged_characters,
+                'scenes': merged_scenes
+            }
+        else:
+            # 短文本直接分析
+            print("开始AI分析...")
+            analysis_result = analyze_novel(text)
+            if not analysis_result:
+                print("AI分析失败")
+                return jsonify({'success': False, 'message': 'AI分析失败'}), 500
+            print(f"AI分析成功，章节数: {len(analysis_result.get('chapters', []))}")
+        
+        # 生成剧本YAML
+        print("正在生成剧本YAML...")
+        script_yaml = generate_script_yaml(analysis_result['scenes'])
+        
+        if not script_yaml:
+            return jsonify({'success': False, 'message': '剧本生成失败'}), 500
+        
+        # 保存结果
+        result_id = 'result_' + str(int(time.time()))
+        result_data = {
+            'analysis': analysis_result,
+            'script_yaml': script_yaml,
+            'file_name': file.filename,
+            'text_length': text_length,
+            'created_at': time.time()
+        }
+        
+        result_file = os.path.join(upload_dir, f"{result_id}.json")
+        with open(result_file, 'w', encoding='utf-8') as f:
+            json.dump(result_data, f, ensure_ascii=False, indent=2)
+        
+        return jsonify({
+            'success': True,
+            'result_id': result_id,
+            'analysis': analysis_result,
+            'script_yaml': script_yaml,
+            'file_name': file.filename,
+            'text_length': text_length
+        })
+        
+    except Exception as e:
+        print(f"处理文件时出错: {str(e)}")
+        return jsonify({'success': False, 'message': f'处理文件时出错: {str(e)}'}), 500
+    finally:
+        # 清理临时文件
+        if os.path.exists(file_path):
+            os.remove(file_path)
+
+@app.route('/api/save-script', methods=['POST'])
+def save_script():
+    data = request.json
+    script_id = data.get('script_id')
+    content = data.get('content')
+    
+    script_file = os.path.join(SCRIPTS_DIR, f"{script_id}.json")
+    with open(script_file, 'w', encoding='utf-8') as f:
+        json.dump(content, f, ensure_ascii=False, indent=2)
+    
+    return jsonify({'success': True})
+
+@app.route('/api/convert', methods=['POST'])
+def convert_novel():
+    data = request.json
+    novel_data = data.get('novel_data', {})
+    settings = data.get('settings', {})
+    
+    print('收到转换请求:', data)
+    
+    # 执行小说到剧本的转换
+    script_result = convert_novel_to_script(novel_data, settings)
+    
+    # 保存剧本
+    script_id = 'script_' + str(int(time.time()))
+    script_file = os.path.join(SCRIPTS_DIR, f"{script_id}.json")
+    with open(script_file, 'w', encoding='utf-8') as f:
+        json.dump(script_result, f, ensure_ascii=False, indent=2)
+    
+    return jsonify({
+        'success': True,
+        'message': '转换完成',
+        'task_id': script_id,
+        'script': script_result
+    })
+
+def convert_novel_to_script(novel_data, settings):
+    """将小说转换为剧本格式"""
+    title = novel_data.get('title', '未命名剧本')
+    author = novel_data.get('author', '未知作者')
+    content = novel_data.get('content', '')
+    chapters = novel_data.get('chapters', [])
+    
+    scenes = []
+    scene_id = 1
+    
+    # 如果有章节数据
+    if chapters and len(chapters) > 0:
+        for chapter in chapters:
+            if chapter.get('selected', True):
+                chapter_scenes = chapter_to_scenes(chapter, scene_id, settings)
+                scenes.extend(chapter_scenes)
+                scene_id += len(chapter_scenes)
+    else:
+        # 如果没有章节，按段落分割
+        paragraphs = re.split(r'\n\n+', content)
+        for para in paragraphs:
+            para = para.strip()
+            if len(para) > 50:
+                scene = create_scene(para, scene_id, settings)
+                scenes.append(scene)
+                scene_id += 1
+    
+    return {
+        'title': title,
+        'author': author,
+        'scenes': scenes,
+        'style': settings.get('style', 'standard'),
+        'scene_split': settings.get('scene_split', 'auto'),
+        'dialogue_detect': settings.get('dialogue_detect', 'auto')
+    }
+
+def chapter_to_scenes(chapter, start_id, settings):
+    """将章节转换为多个场景"""
+    scenes = []
+    content = chapter.get('content', '')
+    title = chapter.get('title', f'第{start_id}章')
+    
+    # 按段落分割
+    paragraphs = re.split(r'\n\n+', content)
+    current_scene_content = ""
+    scene_id = start_id
+    
+    for para in paragraphs:
+        para = para.strip()
+        if not para:
+            continue
+        
+        # 检测场景切换（地点变化、时间变化等）
+        if is_scene_change(para):
+            if current_scene_content.strip():
+                scenes.append(create_scene(current_scene_content.strip(), scene_id, settings, title))
+                scene_id += 1
+                current_scene_content = ""
+            # 添加场景标题作为新场景的开始
+            current_scene_content = para + "\n"
+        else:
+            current_scene_content += para + "\n\n"
+    
+    if current_scene_content.strip():
+        scenes.append(create_scene(current_scene_content.strip(), scene_id, settings, title))
+    
+    return scenes
+
+def is_scene_change(text):
+    """检测是否为场景切换"""
+    scene_change_patterns = [
+        '【', '】', '——', '场景', '镜头', '画面',
+        '次日', '第二天', '是夜', '当晚', '清晨',
+        '城外', '屋内', '房中', '殿内', '大厅'
+    ]
+    for pattern in scene_change_patterns:
+        if pattern in text[:30]:
+            return True
+    return False
+
+def create_scene(content, scene_id, settings, chapter_title=''):
+    """创建单个场景"""
+    # 提取角色
+    characters = extract_characters(content)
+    # 识别地点
+    location = extract_location(content)
+    # 转换为剧本格式
+    script_content = convert_to_script_format(content, settings)
+    
+    return {
+        'id': scene_id,
+        'title': f'{chapter_title} - 场景{scene_id}',
+        'location': location,
+        'characters': characters,
+        'content': script_content,
+        'analysis': analyze_scene(content)
+    }
+
+def extract_characters(text):
+    """从文本中提取角色"""
+    characters = []
+    
+    # 检测对话中的角色
+    import re
+    dialogue_patterns = [
+        r'([\u4e00-\u9fa5]{2,4})：',  # 中文冒号对话
+        r'「([\u4e00-\u9fa5]{2,4})」',  # 引号内的角色
+        r'([\u4e00-\u9fa5]{2,4})道',    # "说道"模式
+        r'([\u4e00-\u9fa5]{2,4})说'     # "说"模式
+    ]
+    
+    for pattern in dialogue_patterns:
+        matches = re.findall(pattern, text)
+        for match in matches:
+            if match not in characters and len(match) >= 2:
+                characters.append(match)
+    
+    # 限制角色数量
+    return characters[:5]
+
+def extract_location(text):
+    """从文本中提取地点"""
+    locations = [
+        '城内', '城外', '山中', '湖畔', '酒馆', '客栈',
+        '大殿', '书房', '密室', '花园', '战场', '码头',
+        '森林', '草原', '沙漠', '海边', '山洞', '府邸'
+    ]
+    
+    for loc in locations:
+        if loc in text[:100]:
+            return loc
+    
+    return '待识别地点'
+
+def convert_to_script_format(text, settings):
+    """将小说文本转换为剧本格式"""
+    style = settings.get('style', 'standard')
+    
+    if style == 'fountain':
+        return convert_to_fountain(text)
+    elif style == 'hollywood':
+        return convert_to_hollywood(text)
+    else:
+        return convert_to_standard(text)
+
+def convert_to_standard(text):
+    """转换为标准剧本格式 - 真正的剧本场景描述"""
+    # 首先进行更智能的文本分析和转换
+    script_parts = analyze_and_convert_to_script(text)
+    return '\n'.join(script_parts)
+
+def analyze_and_convert_to_script(text):
+    """分析小说文本并转换为剧本格式"""
+    result = []
+    
+    # 分割段落
+    paragraphs = re.split(r'\n\n+', text)
+    
+    for para in paragraphs:
+        para = para.strip()
+        if not para:
+            continue
+        
+        # 检测场景描述段落（描述环境、氛围）
+        if is_scene_description(para):
+            # 添加镜头描述
+            scene_desc = generate_camera_description(para)
+            result.append(scene_desc)
+        
+        # 检测包含对话的段落
+        elif contains_dialogue(para):
+            dialogue_parts = parse_dialogue(para)
+            result.extend(dialogue_parts)
+        
+        # 其他情况作为旁白或动作描述
+        else:
+            # 尝试提取动作描述
+            action_desc = generate_action_description(para)
+            result.append(action_desc)
+    
+    return result
+
+def is_scene_description(text):
+    """判断是否为场景描述"""
+    scene_words = ['天空', '阳光', '月光', '夜色', '寒风', '细雨', '风景', 
+                   '环境', '四周', '远处', '眼前', '望去', '只见', '放眼']
+    return any(word in text for word in scene_words) or len(text) > 100
+
+def generate_camera_description(text):
+    """生成镜头描述"""
+    # 提取关键词
+    keywords = extract_keywords(text)
+    
+    # 生成镜头描述
+    if '城' in keywords or '城门' in keywords:
+        return f'(镜头缓缓推进，展现{extract_location(text)}雄伟的景象。)'
+    elif '房间' in keywords or '屋内' in keywords:
+        return f'(镜头扫过室内场景，{text[:30]}...)'
+    elif '山' in keywords or '峰' in keywords:
+        return f'(远景镜头，群山连绵，云雾缭绕。{text[:20]}...)'
+    else:
+        return f'(镜头展现当前场景：{text[:40]}...)'
+
+def extract_keywords(text):
+    """提取文本中的关键词"""
+    keywords = []
+    location_words = ['城', '门', '楼', '殿', '厅', '室', '房', '山', '水', '湖', '海']
+    for word in location_words:
+        if word in text:
+            keywords.append(word)
+    return keywords
+
+def contains_dialogue(text):
+    """判断是否包含对话"""
+    return '：' in text or '"' in text or '“' in text or '「' in text
+
+def parse_dialogue(text):
+    """解析对话并转换为剧本格式"""
+    result = []
+    
+    # 使用正则表达式匹配对话模式
+    dialogue_patterns = [
+        r'([\u4e00-\u9fa5]{2,4})[：:](.*?)(?=[\u4e00-\u9fa5]{2,4}[：:]|$)',  # 角色：对话
+        r'["“「]([^"”」]*?)["”」]',  # 引号内的对话
+    ]
+    
+    # 先尝试提取对话
+    dialogues = []
+    for pattern in dialogue_patterns:
+        matches = re.findall(pattern, text)
+        for match in matches:
+            if isinstance(match, tuple):
+                dialogues.append({'character': match[0], 'dialogue': match[1]})
+            else:
+                # 尝试从上下文推断说话者
+                char = infer_speaker(text, match)
+                dialogues.append({'character': char, 'dialogue': match})
+    
+    if dialogues:
+        for d in dialogues:
+            # 生成角色动作描述
+            action = generate_character_action(d['character'], d['dialogue'])
+            if action:
+                result.append(f'{d["character"]}：({action}){d["dialogue"].strip()}')
+            else:
+                result.append(f'{d["character"]}：{d["dialogue"].strip()}')
+    else:
+        # 如果没有匹配到对话，尝试直接分割
+        if '：' in text:
+            parts = text.split('：')
+            if len(parts) >= 2:
+                char = parts[0].strip()
+                dialogue = '：'.join(parts[1:])
+                result.append(f'{char}：{dialogue.strip()}')
+        else:
+            result.append(f'(旁白) {text}')
+    
+    return result
+
+def infer_speaker(text, dialogue):
+    """从上下文推断说话者"""
+    # 常见角色名称
+    common_chars = ['沈浪', '林玄', '老者', '女子', '少年', '公子', '小姐']
+    for char in common_chars:
+        if char in text:
+            return char
+    return '某人'
+
+def generate_character_action(character, dialogue):
+    """根据角色和对话内容生成动作描述"""
+    action_map = {
+        '冷笑': '嘴角勾起一抹冷笑',
+        '冷哼': '冷哼一声',
+        '怒': '怒目而视',
+        '笑': '微微一笑',
+        '叹': '轻叹一声',
+        '道': '缓缓说道',
+        '问': '疑惑地问道',
+        '答': '回答道',
+    }
+    
+    for keyword, action in action_map.items():
+        if keyword in dialogue:
+            return action
+    
+    # 根据角色类型生成默认动作
+    if '公子' in character or '少爷' in character:
+        return '负手而立'
+    elif '女子' in character or '姑娘' in character:
+        return '轻移莲步'
+    elif '老者' in character or '老人' in character:
+        return '抚须而立'
+    elif '少年' in character or '青年' in character:
+        return '眼神坚定'
+    
+    return None
+
+def generate_action_description(text):
+    """生成动作描述"""
+    # 检测动作关键词
+    action_keywords = ['走', '跑', '站', '坐', '跪', '躺', '看', '望', '听', 
+                       '说', '笑', '哭', '怒', '拔剑', '握拳', '叹息']
+    
+    has_action = any(word in text for word in action_keywords)
+    
+    if has_action:
+        return f'(动作：{text[:50]}...)'
+    else:
+        return f'(旁白) {text}'
+
+def convert_to_fountain(text):
+    """转换为Fountain格式"""
+    lines = text.split('\n')
+    result = []
+    
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        
+        if '：' in line or ':' in line:
+            parts = line.split('：') if '：' in line else line.split(':')
+            if len(parts) >= 2:
+                character = parts[0].strip()
+                dialogue = '：'.join(parts[1:]) if '：' in line else ':'.join(parts[1:])
+                result.append(f'> {character}')
+                result.append(f'  {dialogue.strip()}')
+            else:
+                result.append(line)
+        else:
+            result.append(f'({line})')
+    
+    return '\n'.join(result)
+
+def convert_to_hollywood(text):
+    """转换为好莱坞风格格式"""
+    lines = text.split('\n')
+    result = []
+    
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        
+        if '：' in line or ':' in line:
+            parts = line.split('：') if '：' in line else line.split(':')
+            if len(parts) >= 2:
+                character = parts[0].strip().upper()
+                dialogue = '：'.join(parts[1:]) if '：' in line else ':'.join(parts[1:])
+                result.append(f'{character}')
+                result.append(f'    {dialogue.strip()}')
+            else:
+                result.append(f'    {line}')
+        else:
+            result.append(f'        {line}')
+    
+    return '\n'.join(result)
+
+def analyze_scene(content):
+    """分析场景"""
+    tension = calculate_tension(content)
+    sentiment = analyze_sentiment(content)
+    
+    return {
+        'tension': tension,
+        'sentiment': sentiment,
+        'suggestions': generate_suggestions(content)
+    }
+
+def calculate_tension(text):
+    """计算场景张力"""
+    tension_words = ['怒', '杀', '战', '死', '惊', '恐', '急', '痛', '悲', '恨',
+                     '拔剑', '怒吼', '冷笑', '威胁', '质问', '对峙', '激战']
+    
+    score = 0
+    for word in tension_words:
+        if word in text:
+            score += 1
+    
+    if score >= 5:
+        return {'level': 'high', 'score': score, 'label': '高'}
+    elif score >= 2:
+        return {'level': 'medium', 'score': score, 'label': '中等'}
+    else:
+        return {'level': 'low', 'score': score, 'label': '低'}
+
+def analyze_sentiment(text):
+    """分析情感倾向"""
+    positive_words = ['笑', '喜', '乐', '欢', '爱', '美', '好', '赞', '幸', '福']
+    negative_words = ['哭', '痛', '悲', '伤', '恨', '怒', '苦', '惨', '死', '亡']
+    
+    pos_count = sum(1 for w in positive_words if w in text)
+    neg_count = sum(1 for w in negative_words if w in text)
+    
+    if pos_count > neg_count:
+        return 'positive'
+    elif neg_count > pos_count:
+        return 'negative'
+    else:
+        return 'neutral'
+
+def generate_suggestions(text):
+    """生成场景建议"""
+    suggestions = []
+    
+    if len(text) < 100:
+        suggestions.append('【内容建议】此场景较短，建议增加更多细节描写以丰富画面感。')
+    
+    if '：' not in text[:200]:
+        suggestions.append('【对话建议】可以增加角色对话，让场景更加生动。')
+    
+    if '(' in text or '（' in text:
+        suggestions.append('【镜头建议】已有场景描述，可以考虑分镜头设计。')
+    
+    return suggestions
+
+@app.route('/api/generate-scene', methods=['POST'])
+def generate_scene():
+    data = request.json
+    prompt = data.get('prompt', '')
+    
+    suggestions = [
+        f"【场景建议】{prompt} - 建议设置在温馨的家庭环境中，通过细腻的对话展现人物情感。",
+        f"【剧情发展】可以加入一个意外访客，打破当前的平静氛围，推动故事发展。",
+        f"【角色塑造】让主角回忆起一段重要的往事，揭示其内心深处的秘密。"
+    ]
+    
+    return jsonify({'suggestions': suggestions})
+
+@app.route('/api/agent-chat', methods=['POST'])
+def agent_chat():
+    data = request.json
+    message = data.get('message', '')
+    scene_context = data.get('scene_context', None)
+    
+    try:
+        response = get_agent_response(message, scene_context)
+        return jsonify({
+            'success': True,
+            'response': response
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        })
+
+@app.route('/api/agent-reset', methods=['POST'])
+def agent_reset():
+    reset_agent()
+    return jsonify({'success': True})
+
+@app.route('/api/analyze-style', methods=['POST'])
+def analyze_style():
+    data = request.json
+    file_id = data.get('file_id')
+    
+    if not file_id:
+        return jsonify({"genre": "urban", "mood": "neutral", "description": "现代都市"})
+    
+    script_file = os.path.join(SCRIPTS_DIR, f"{file_id}.json")
+    if not os.path.exists(script_file):
+        return jsonify({"genre": "urban", "mood": "neutral", "description": "现代都市"})
+    
+    try:
+        with open(script_file, 'r', encoding='utf-8') as f:
+            content = json.load(f)
+        
+        full_text = content.get('title', '') + '\n'
+        for scene in content.get('scenes', []):
+            full_text += scene.get('content', '') + '\n'
+        
+        sample_text = full_text[:2000]
+        
+        analysis_result = analyze_text_style(sample_text)
+        return jsonify(analysis_result)
+    
+    except Exception as e:
+        return jsonify({"genre": "urban", "mood": "neutral", "description": "现代都市"})
+
+def analyze_text_style(text):
+    text_lower = text.lower()
+    
+    genre_keywords = {
+        'wuxia': ['武侠', '江湖', '剑客', '武功', '门派', '盟主', '大侠', '宝剑', '内功', '轻功', '江湖恩怨', '武林', '侠客'],
+        'scifi': ['科幻', '宇宙', '飞船', '星际', '未来', '人工智能', '机器人', '时空', '量子', '外星', '科技', '赛博'],
+        'mystery': ['悬疑', '谜团', '凶手', '侦探', '案件', '秘密', '谋杀', '真相', '线索', '犯罪', '诡异', '神秘'],
+        'modern_romance': ['爱情', '恋爱', '心动', '甜蜜', '温柔', '浪漫', '约会', '告白', '思念', '幸福', '情侣', '缘分'],
+        'historical': ['历史', '朝代', '宫廷', '皇帝', '大臣', '古风', '古代', '王朝', '后宫', '将军', '文人', '诗词'],
+        'fantasy': ['奇幻', '魔法', '巫师', '精灵', '魔法学院', '龙', '咒语', '魔法阵', '神秘力量', '异世界', '冒险'],
+        'urban': ['都市', '城市', '职场', '生活', '现代', '公寓', '地铁', '咖啡馆', '办公室', '街道', '夜晚']
+    }
+    
+    mood_keywords = {
+        'dark': ['黑暗', '恐怖', '死亡', '悲伤', '绝望', '阴影', '血腥', '惊悚', '恐惧', '阴森'],
+        'warm': ['温暖', '温馨', '阳光', '幸福', '快乐', '甜蜜', '美好', '希望', '感动', '明亮'],
+        'neutral': []
+    }
+    
+    genre_scores = {genre: 0 for genre in genre_keywords}
+    for genre, keywords in genre_keywords.items():
+        for keyword in keywords:
+            if keyword in text_lower:
+                genre_scores[genre] += 1
+    
+    top_genre = max(genre_scores, key=genre_scores.get)
+    if genre_scores[top_genre] == 0:
+        top_genre = 'urban'
+    
+    mood_scores = {mood: 0 for mood in mood_keywords}
+    for mood, keywords in mood_keywords.items():
+        for keyword in keywords:
+            if keyword in text_lower:
+                mood_scores[mood] += 1
+    
+    top_mood = max(mood_scores, key=mood_scores.get)
+    if mood_scores[top_mood] == 0:
+        top_mood = 'neutral'
+    
+    genre_descriptions = {
+        'wuxia': '古风武侠，江湖恩怨',
+        'scifi': '科幻未来，星际探索',
+        'mystery': '悬疑推理，谜团重重',
+        'modern_romance': '现代言情，温馨浪漫',
+        'historical': '历史古风，宫廷权谋',
+        'fantasy': '奇幻魔法，神秘冒险',
+        'urban': '现代都市，生活百态'
+    }
+    
+    return {
+        "genre": top_genre,
+        "mood": top_mood,
+        "description": genre_descriptions[top_genre]
+    }
+
+@app.route('/import')
+def import_novel():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('import-novel.html', user=current_user)
+
+@app.route('/ai-convert')
+def ai_convert():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('ai-convert.html', user=current_user)
+
+@app.route('/advisor')
+def advisor():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('advisor.html', user=current_user)
+
+@app.route('/dashboard-panel')
+def dashboard_panel():
+    return render_template('dashboard-panel.html')
+
+@app.route('/writing-advisor')
+def writing_advisor():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('writing-advisor.html', user=current_user)
+
+@app.route('/story-visualization')
+def story_visualization():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('story-visualization.html', user=current_user)
+
+@app.route('/task-list')
+def task_list():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('task-list.html', user=current_user)
+
+@app.route('/cloud-sync')
+def cloud_sync():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('cloud-sync.html', user=current_user)
+
+@app.route('/preferences')
+def preferences():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('preferences.html', user=current_user)
+
+@app.route('/help-center')
+def help_center():
+    if not current_user:
+        return redirect(url_for('login'))
+    return render_template('help-center.html', user=current_user)
+
+@app.route('/logout')
+def logout():
+    global current_user
+    current_user = None
+    return redirect(url_for('index'))
+
+if __name__ == '__main__':
+    app.run(debug=False, host='0.0.0.0', port=5000)

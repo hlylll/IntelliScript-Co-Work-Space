@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #0f172a;
+            color: white;
+        }
+
+        /* 全屏容器 */
+        .landing-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* 左侧文案区 */
+        .landing-left {
+            flex: 0 0 45%;
+            max-width: 550px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 4rem;
+            z-index: 10;
+        }
+
+        /* 品牌标识 */
+        .landing-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 2rem;
+        }
+
+        .brand-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #f59e0b 0%, #8b5cf6 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-icon svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .brand-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #f59e0b 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 标题 */
+        .landing-title {
+            font-size: 3.5rem;
+            font-weight: 800;
+            line-height: 1.1;
+            color: #f1f5f9;
+            margin-bottom: 1.5rem;
+        }
+
+        .landing-title span {
+            background: linear-gradient(135deg, #f59e0b 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 描述 */
+        .landing-description {
+            font-size: 1.125rem;
+            line-height: 1.7;
+            color: #94a3b8;
+            margin-bottom: 2.5rem;
+        }
+
+        /* 特性列表 */
+        .features {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            margin-bottom: 3rem;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .feature-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateX(5px);
+        }
+
+        .feature-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .feature-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .feature-content {
+            flex: 1;
+        }
+
+        .feature-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 0.25rem;
+        }
+
+        .feature-desc {
+            font-size: 0.875rem;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        /* CTA 按钮 */
+        .landing-cta {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .cta-primary {
+            padding: 1rem 2.5rem;
+            background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .cta-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(245, 158, 11, 0.5);
+        }
+
+        .cta-secondary {
+            padding: 1rem 2.5rem;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #f1f5f9;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .cta-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        /* 右侧动画区 */
+        .landing-right {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            overflow: hidden;
+        }
+
+        /* 网格背景 */
+        .grid-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        /* 封面容器 */
+        .cover-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 单个封面 */
+        .book-cover {
+            position: absolute;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .book-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* 封面汇聚动画 */
+        .book-cover.converging {
+            transition: all 1.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        /* 中心点 */
+        .center-point {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #f59e0b 0%, #8b5cf6 100%);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .center-point.glow {
+            animation: centerGlow 1s ease-out forwards;
+        }
+
+        @keyframes centerGlow {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.8);
+            }
+            50% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.5);
+                box-shadow: 0 0 60px 20px rgba(245, 158, 11, 0.6);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(3);
+                box-shadow: 0 0 100px 40px rgba(245, 158, 11, 0);
+            }
+        }
+
+        /* 短剧封面网格 */
+        .script-grid {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            opacity: 0;
+            z-index: 40;
+        }
+
+        .script-grid.show {
+            animation: fadeInScale 0.8s ease-out forwards;
+        }
+
+        .script-grid.hide {
+            animation: fadeOut 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeInScale {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        @keyframes fadeOut {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+        }
+
+        /* 短剧封面 */
+        .script-card {
+            position: relative;
+            width: 140px;
+            height: 200px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .script-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .script-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .script-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.6));
+        }
+
+        .script-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 4px 10px;
+            background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .script-title {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        /* 背景光效 */
+        .bg-glow {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .bg-glow-1 {
+            top: -200px;
+            right: -100px;
+        }
+
+        .bg-glow-2 {
+            bottom: -100px;
+            right: 100px;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.08) 0%, transparent 70%);
+        }
+
+        /* 响应式 */
+        @media (max-width: 1024px) {
+            .landing-container {
+                flex-direction: column;
+            }
+
+            .landing-left {
+                flex: none;
+                max-width: 100%;
+                padding: 2rem;
+                min-height: 60vh;
+            }
+
+            .landing-title {
+                font-size: 2.5rem;
+            }
+
+            .landing-right {
+                height: 50vh;
+            }
+
+            .script-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 1rem;
+            }
+
+            .script-card {
+                width: 100px;
+                height: 140px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .landing-left {
+                padding: 1.5rem;
+            }
+
+            .landing-title {
+                font-size: 2rem;
+            }
+
+            .landing-cta {
+                flex-direction: column;
+            }
+
+            .script-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .script-card {
+                width: 80px;
+                height: 110px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="landing-container">
+        <!-- 左侧文案区 -->
+        <div class="landing-left">
+            <div class="landing-brand">
+                <div class="brand-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 17L12 22L22 17" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 12L12 17L22 12" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <span class="brand-text">IntelliScript</span>
+            </div>
+
+            <h1 class="landing-title">
+                AI 驱动的<br>
+                <span>智能编剧协作空间</span>
+            </h1>
+
+            <p class="landing-description">
+                将创意转化为专业剧本，让 AI 成为你的创作伙伴。
+                支持多种流派，智能分析风格，实时协作编辑。
+            </p>
+
+            <!-- 特性列表 -->
+            <div class="features">
+                <div class="feature-item">
+                    <div class="feature-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                    </div>
+                    <div class="feature-content">
+                        <div class="feature-title">AI 小说转剧本</div>
+                        <div class="feature-desc">智能分析小说内容，自动转换为专业剧本格式</div>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <div class="feature-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                    </div>
+                    <div class="feature-content">
+                        <div class="feature-title">智能编剧顾问</div>
+                        <div class="feature-desc">AI 实时提供剧情建议和创作灵感</div>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <div class="feature-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </div>
+                    <div class="feature-content">
+                        <div class="feature-title">故事线可视化</div>
+                        <div class="feature-desc">直观展示剧情脉络，轻松掌控故事走向</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="landing-cta">
+                <button class="cta-primary" onclick="location.href='/login'">
+                    立即开始
+                </button>
+                <button class="cta-secondary">
+                    了解更多
+                </button>
+            </div>
+        </div>
+
+        <!-- 右侧动画区 -->
+        <div class="landing-right">
+            <!-- 背景效果 -->
+            <div class="grid-bg"></div>
+            <div class="bg-glow bg-glow-1"></div>
+            <div class="bg-glow bg-glow-2"></div>
+            
+            <!-- 中心点 -->
+            <div class="center-point" id="centerPoint"></div>
+            
+            <!-- 封面容器 -->
+            <div class="cover-container" id="coverContainer"></div>
+            
+            <!-- 短剧封面网格 -->
+            <div class="script-grid" id="scriptGrid">
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=1" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">江湖风云</div>
+                </div>
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=2" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">星际迷航</div>
+                </div>
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=3" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">迷雾追踪</div>
+                </div>
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=4" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">都市情缘</div>
+                </div>
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=5" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">梦回大唐</div>
+                </div>
+                <div class="script-card">
+                    <img src="https://picsum.photos/200/300?random=6" alt="剧本封面">
+                    <div class="script-overlay"></div>
+                    <div class="script-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        剧本
+                    </div>
+                    <div class="script-title">魔法学院</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 配置参数
+        const config = {
+            bookCount: 25,
+            minSize: 60,
+            maxSize: 140,
+            minRotation: -15,
+            maxRotation: 15,
+            initialDelay: 1000,
+            convergeDuration: 1500,
+            scriptStayDuration: 3000,
+            fadeOutDuration: 500
+        };
+
+        // DOM 元素
+        const coverContainer = document.getElementById('coverContainer');
+        const centerPoint = document.getElementById('centerPoint');
+        const scriptGrid = document.getElementById('scriptGrid');
+
+        // 生成随机数
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // 生成小说封面
+        function generateBookCovers() {
+            const containerRect = coverContainer.getBoundingClientRect();
+            const centerX = containerRect.width / 2;
+            const centerY = containerRect.height / 2;
+
+            // 设置中心点位置
+            centerPoint.style.left = centerX + 'px';
+            centerPoint.style.top = centerY + 'px';
+
+            // 创建封面
+            for (let i = 0; i < config.bookCount; i++) {
+                const size = random(config.minSize, config.maxSize);
+                const maxX = containerRect.width - size;
+                const maxY = containerRect.height - size;
+                const x = random(0, maxX);
+                const y = random(0, maxY);
+                const rotation = random(config.minRotation, config.maxRotation);
+
+                const cover = document.createElement('div');
+                cover.className = 'book-cover';
+                cover.style.width = size + 'px';
+                cover.style.height = size * 1.4 + 'px';
+                cover.style.left = x + 'px';
+                cover.style.top = y + 'px';
+                cover.style.transform = 'rotate(' + rotation + 'deg)';
+                cover.style.zIndex = i + 1;
+
+                const img = document.createElement('img');
+                img.src = 'https://picsum.photos/200/300?random=' + (i + 10);
+                img.alt = '小说封面 ' + (i + 1);
+                img.loading = 'lazy';
+
+                cover.appendChild(img);
+                coverContainer.appendChild(cover);
+            }
+        }
+
+        // 汇聚动画
+        function animateConverge() {
+            const covers = document.querySelectorAll('.book-cover');
+            const containerRect = coverContainer.getBoundingClientRect();
+            const centerX = containerRect.width / 2;
+            const centerY = containerRect.height / 2;
+
+            // 添加汇聚类
+            covers.forEach((cover) => {
+                cover.classList.add('converging');
+            });
+
+            // 设置目标位置（中心缩小到消失）
+            setTimeout(() => {
+                covers.forEach((cover, index) => {
+                    const delay = index * 20;
+                    setTimeout(() => {
+                        cover.style.left = centerX - 10 + 'px';
+                        cover.style.top = centerY - 10 + 'px';
+                        cover.style.width = '20px';
+                        cover.style.height = '28px';
+                        cover.style.transform = 'rotate(' + random(-360, 360) + 'deg)';
+                        cover.style.opacity = '0';
+                    }, delay);
+                });
+
+                // 中心点发光
+                setTimeout(() => {
+                    centerPoint.classList.add('glow');
+                }, covers.length * 20 + 200);
+
+                // 显示短剧封面
+                setTimeout(() => {
+                    coverContainer.innerHTML = '';
+                    centerPoint.classList.remove('glow');
+                    scriptGrid.classList.remove('hide');
+                    scriptGrid.classList.add('show');
+                }, config.convergeDuration + 500);
+            }, 50);
+        }
+
+        // 隐藏短剧封面并重新开始
+        function hideScriptsAndRestart() {
+            scriptGrid.classList.remove('show');
+            scriptGrid.classList.add('hide');
+
+            setTimeout(() => {
+                generateBookCovers();
+                
+                setTimeout(() => {
+                    animateConverge();
+                }, config.initialDelay);
+            }, config.fadeOutDuration);
+        }
+
+        // 初始化
+        function init() {
+            generateBookCovers();
+
+            // 初始延迟后开始汇聚
+            setTimeout(() => {
+                animateConverge();
+            }, config.initialDelay);
+
+            // 循环执行
+            setInterval(() => {
+                hideScriptsAndRestart();
+            }, config.initialDelay + config.convergeDuration + config.scriptStayDuration + config.fadeOutDuration);
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', init);
+
+        // 窗口大小改变时重新生成
+        window.addEventListener('resize', () => {
+            coverContainer.innerHTML = '';
+            generateBookCovers();
+        });
+    </script>
+</body>
+</html>
