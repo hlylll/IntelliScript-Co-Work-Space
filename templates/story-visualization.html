@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>故事可视化 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/global-styles.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: var(--bg-primary); 
+            min-height: 100vh; 
+            display: flex; 
+            color: var(--text-primary);
+            transition: background 0.3s, color 0.3s;
+        }
+        
+        .sidebar { 
+            width: 260px; 
+            background: var(--bg-sidebar); 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            position: fixed;
+            height: 100vh;
+            border-right: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        
+        .sidebar-header { padding: 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 0.75rem; transition: border-color 0.3s; }
+        .sidebar-logo { width: 36px; height: 36px; background: linear-gradient(135deg, #f59e0b, #d97706); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+        .sidebar-logo svg { width: 20px; height: 20px; fill: white; }
+        .sidebar-brand { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .sidebar-content { flex: 1; padding: 1rem 0; overflow-y: auto; }
+        .sidebar-section { margin-bottom: 1.5rem; }
+        .sidebar-section-title { padding: 0.5rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+        .sidebar-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.5rem; color: var(--text-secondary); cursor: pointer; transition: all 0.2s; }
+        .sidebar-item:hover { background: var(--hover-bg); color: var(--text-primary); }
+        .sidebar-item.active { background: rgba(245,158,11,0.1); color: var(--accent-color); border-right: 3px solid var(--accent-color); }
+        .sidebar-item-icon { width: 20px; height: 20px; }
+        .sidebar-user { padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); display: flex; align-items: center; gap: 0.75rem; transition: border-color 0.3s; }
+        .user-avatar { width: 36px; height: 36px; background: linear-gradient(135deg, #8b5cf6, #6366f1); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.9rem; }
+        
+        .main-content { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            margin-left: 260px;
+            min-height: 100vh;
+        }
+        
+        .topbar { 
+            background: var(--bg-card); 
+            padding: 1rem 2rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            box-shadow: var(--shadow-sm);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        
+        .topbar-title { font-size: 1.5rem; font-weight: 600; color: var(--text-primary); }
+        
+        .theme-toggle {
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s;
+        }
+        
+        .theme-toggle:hover {
+            background: var(--border-color);
+        }
+        
+        .content-area { 
+            flex: 1; 
+            padding: 2rem;
+            overflow-y: auto;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        /* 剧本概览卡片 */
+        .overview-section {
+            margin-bottom: 2rem;
+        }
+        
+        .overview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+        }
+        
+        .overview-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .overview-meta {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .overview-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+        
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.2s;
+        }
+        
+        .stat-card:hover {
+            border-color: var(--accent-color);
+            transform: translateY(-2px);
+            box-shadow: var(--card-shadow);
+        }
+        
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        
+        .stat-icon.scenes { background: linear-gradient(135deg, #fef3c7, #fde68a); }
+        .stat-icon.characters { background: linear-gradient(135deg, #ede9fe, #ddd6fe); }
+        .stat-icon.tension { background: linear-gradient(135deg, #fee2e2, #fecaca); }
+        .stat-icon.balance { background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
+        
+        .stat-icon svg { width: 24px; height: 24px; }
+        
+        .stat-info { flex: 1; }
+        .stat-value { font-size: 1.75rem; font-weight: 700; color: var(--text-primary); line-height: 1; }
+        .stat-label { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem; }
+        
+        /* 主内容区域 */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+        
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        
+        .card:hover {
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .card-title-group { display: flex; flex-direction: column; gap: 0.25rem; }
+        
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .card-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .card-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            background: var(--accent-light);
+            color: #92400e;
+        }
+        
+        .card-content { padding: 1.5rem; }
+        
+        /* 时间线样式 */
+        .timeline-container {
+            position: relative;
+            padding: 2rem 0;
+        }
+        
+        .timeline-track {
+            position: relative;
+            height: 6px;
+            background: linear-gradient(90deg, #f59e0b, #8b5cf6);
+            border-radius: 3px;
+            margin: 0 2rem;
+        }
+        
+        .timeline-nodes {
+            position: absolute;
+            top: 50%;
+            left: 2rem;
+            right: 2rem;
+            transform: translateY(-50%);
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .timeline-node {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .timeline-node:hover {
+            transform: scale(1.1);
+        }
+        
+        .node-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--bg-secondary);
+            border: 4px solid var(--accent-color);
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+            transition: all 0.2s;
+            z-index: 2;
+        }
+        
+        .node-dot.highlight {
+            border-color: #8b5cf6;
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.4);
+        }
+        
+        .node-label {
+            position: absolute;
+            top: 100%;
+            margin-top: 0.75rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            background: var(--bg-secondary);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .node-tooltip {
+            position: absolute;
+            bottom: 100%;
+            margin-bottom: 0.75rem;
+            background: var(--bg-sidebar);
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s;
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            min-width: 200px;
+        }
+        
+        .timeline-node:hover .node-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(-5px);
+        }
+        
+        .node-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: var(--bg-sidebar);
+        }
+        
+        .tooltip-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #f59e0b;
+        }
+        
+        .tooltip-tension {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .tension-bar {
+            flex: 1;
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .tension-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+            border-radius: 3px;
+        }
+        
+        .tooltip-desc {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+        
+        /* 人物关系图 */
+        .network-container {
+            width: 100%;
+            height: 350px;
+            background: var(--bg-primary);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        
+        .network-legend {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        /* 智能分析区域 */
+        .analysis-section {
+            margin-top: 1.5rem;
+        }
+        
+        .analysis-card {
+            background: linear-gradient(135deg, #fef3c7 0%, #fff7ed 100%);
+            border: 1px solid #fcd34d;
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+        
+        [data-theme="dark"] .analysis-card {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(245, 158, 11, 0.05) 100%);
+            border-color: rgba(245, 158, 11, 0.3);
+        }
+        
+        .analysis-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+        
+        .analysis-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .analysis-icon svg { width: 20px; height: 20px; fill: white; }
+        
+        .analysis-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #92400e;
+        }
+        
+        [data-theme="dark"] .analysis-title { color: #fbbf24; }
+        
+        .analysis-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .analysis-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #fde68a;
+        }
+        
+        [data-theme="dark"] .analysis-item {
+            background: var(--bg-secondary);
+            border-color: rgba(245, 158, 11, 0.2);
+        }
+        
+        .analysis-item-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        
+        .analysis-item-icon.warning { background: #fef3c7; }
+        .analysis-item-icon.success { background: #d1fae5; }
+        .analysis-item-icon.info { background: #ede9fe; }
+        
+        .analysis-item-icon svg { width: 16px; height: 16px; }
+        
+        .analysis-item-content { flex: 1; }
+        .analysis-item-title { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; }
+        .analysis-item-text { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+        
+        /* 图表容器 */
+        .chart-container {
+            width: 100%;
+            height: 250px;
+            position: relative;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .main-grid { grid-template-columns: 1fr; }
+        }
+        
+        @media (max-width: 768px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .sidebar { display: none; }
+            .main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg></div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+        <div class="sidebar-content">
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item" onclick="window.location.href='/dashboard'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    <span>我的合集</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/import-novel'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                    <span>导入小说</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/ai-convert'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    <span>AI转换</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/advisor'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+                    <span>编剧顾问</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                    <span>故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/task-list'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                    <span>任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/cloud-sync'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+                    <span>云端同步</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="window.location.href='/preferences'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/help-center'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                    <span>帮助中心</span>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ user[0] }}</div>
+            <div class="user-info">
+                <div class="user-name">{{ user }}</div>
+                <div class="user-role">创作者</div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <h1 class="topbar-title">故事可视化</h1>
+            <button class="theme-toggle" onclick="toggleTheme()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/>
+                </svg>
+                <span id="themeText">跟随系统</span>
+            </button>
+        </header>
+
+        <div class="content-area">
+            <!-- 剧本概览 -->
+            <section class="overview-section">
+                <div class="overview-header">
+                    <div>
+                        <h2 class="overview-title">《江湖风雨录》故事分析</h2>
+                        <div class="overview-meta">
+                            <span class="overview-meta-item">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#64748b"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+                                10个场景 · 武侠类型
+                            </span>
+                            <span class="overview-meta-item">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#64748b"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                                5个主要角色
+                            </span>
+                            <span class="overview-meta-item">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#64748b"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm1-13h-2v2H9v4h4v2h-4v6h6v-6h-4z"/></svg>
+                                预计阅读 15 分钟
+                            </span>
+                        </div>
+                    </div>
+                    <span class="card-badge">故事诊断</span>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon scenes">
+                            <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">10</div>
+                            <div class="stat-label">场景数量</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon characters">
+                            <svg viewBox="0 0 24 24" fill="#8b5cf6"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">5</div>
+                            <div class="stat-label">主要角色</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon tension">
+                            <svg viewBox="0 0 24 24" fill="#ef4444"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">5.4</div>
+                            <div class="stat-label">平均紧张度</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon balance">
+                            <svg viewBox="0 0 24 24" fill="#10b981"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">良好</div>
+                            <div class="stat-label">节奏平衡</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 核心图表区域 -->
+            <div class="main-grid">
+                <!-- 故事节奏分析 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <div class="card-title">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="#f59e0b"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+                                故事节奏分析
+                            </div>
+                            <div class="card-subtitle">展示剧本在不同阶段的紧张程度变化</div>
+                        </div>
+                        <span class="card-badge">节奏</span>
+                    </div>
+                    <div class="card-content">
+                        <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.6;">
+                            通过分析每个场景的紧张度变化，帮助你了解故事的「起承转合」。<br>
+                            <strong style="color: var(--text-primary);">建议：</strong>紧张的场景（紫色高亮）应该分散安排，避免连续出现。
+                        </p>
+                        <div class="chart-container">
+                            <canvas id="tensionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 人物关系网络 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <div class="card-title">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="#8b5cf6"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                                人物关系网络
+                            </div>
+                            <div class="card-subtitle">展示角色之间的互动强度和关系紧密度</div>
+                        </div>
+                        <span class="card-badge">人物</span>
+                    </div>
+                    <div class="card-content">
+                        <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.6;">
+                            节点大小表示出场次数，线条粗细表示共现场景数。<br>
+                            <strong style="color: var(--text-primary);">建议：</strong>确保每个角色都有清晰的情感弧线。
+                        </p>
+                        <div class="network-container" id="networkContainer"></div>
+                        <div class="network-legend">
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: #f59e0b;"></div>
+                                <span>主角</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: #8b5cf6;"></div>
+                                <span>女主</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: #10b981;"></div>
+                                <span>配角</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: #ef4444;"></div>
+                                <span>反派</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 智能分析建议 -->
+            <section class="analysis-section">
+                <div class="analysis-card">
+                    <div class="analysis-header">
+                        <div class="analysis-icon">
+                            <svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-2.3l-.85-.6A4.997 4.997 0 0 1 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"/></svg>
+                        </div>
+                        <div class="analysis-title">AI 改进建议</div>
+                    </div>
+                    <div class="analysis-list">
+                        <div class="analysis-item">
+                            <div class="analysis-item-icon warning">
+                                <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                            </div>
+                            <div class="analysis-item-content">
+                                <div class="analysis-item-title">节奏问题：高潮后过渡不足</div>
+                                <div class="analysis-item-text">
+                                    场景9「最终决战」紧张度达到9，但场景10「归隐山林」直接降到2。建议在两者之间增加1-2个过渡场景（如「战后疗伤」「江湖告别」），紧张度控制在4-5，让情节过渡更自然。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-item-icon success">
+                                <svg viewBox="0 0 24 24" fill="#10b981"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                            </div>
+                            <div class="analysis-item-content">
+                                <div class="analysis-item-title">角色亮点：沈浪人物塑造完整</div>
+                                <div class="analysis-item-text">
+                                    沈浪作为主角，出场10次，覆盖所有场景，人物弧线完整。建议继续保持，其他角色如「老乞丐」出场较少（仅3次），可考虑增加其存在感或精简角色。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-item-icon info">
+                                <svg viewBox="0 0 24 24" fill="#8b5cf6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                            </div>
+                            <div class="analysis-item-content">
+                                <div class="analysis-item-title">优化建议：增强神秘女子与沈浪的对手戏</div>
+                                <div class="analysis-item-text">
+                                    神秘女子是重要女主，但目前与沈浪的共现场景仅3次。建议在「酒楼密谈」「真相大白」等场景增加两人的对手戏，深化情感线。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // 示例剧本数据
+        const scriptData = {
+            scenes: [
+                { id: 1, name: '城门外初遇', tension: 3, description: '沈浪在城门外偶遇神秘女子' },
+                { id: 2, name: '醉仙楼相遇', tension: 4, description: '沈浪与王胖子在醉仙楼饮酒' },
+                { id: 3, name: '争夺秘籍', tension: 6, description: '各方势力争夺《九阴真经》' },
+                { id: 4, name: '客栈刺杀', tension: 7, description: '神秘刺客夜袭客栈' },
+                { id: 5, name: '逃出生天', tension: 5, description: '沈浪带女子逃离追杀' },
+                { id: 6, name: '酒楼密谈', tension: 4, description: '沈浪与王胖子商议对策' },
+                { id: 7, name: '悬崖对峙', tension: 8, description: '沈浪与反派在悬崖边对峙' },
+                { id: 8, name: '真相大白', tension: 6, description: '神秘女子的身份被揭露' },
+                { id: 9, name: '最终决战', tension: 9, description: '沈浪与反派的终极对决' },
+                { id: 10, name: '归隐山林', tension: 2, description: '沈浪与神秘女子归隐江湖' }
+            ],
+            characters: [
+                { id: 'shenlang', name: '沈浪', appearances: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], color: '#f59e0b' },
+                { id: 'mysterious', name: '神秘女子', appearances: [1, 4, 5, 8, 10], color: '#8b5cf6' },
+                { id: 'wangpang', name: '王胖子', appearances: [2, 5, 6, 9], color: '#10b981' },
+                { id: 'antagonist', name: '黑袍人', appearances: [3, 4, 7, 9], color: '#ef4444' },
+                { id: 'elder', name: '老乞丐', appearances: [1, 3, 8], color: '#6366f1' }
+            ]
+        };
+
+        // 计算角色关系
+        function calculateRelations() {
+            const relations = [];
+            const chars = scriptData.characters;
+            
+            for (let i = 0; i < chars.length; i++) {
+                for (let j = i + 1; j < chars.length; j++) {
+                    const sharedScenes = chars[i].appearances.filter(
+                        scene => chars[j].appearances.includes(scene)
+                    ).length;
+                    
+                    if (sharedScenes > 0) {
+                        relations.push({
+                            from: chars[i].id,
+                            to: chars[j].id,
+                            value: sharedScenes
+                        });
+                    }
+                }
+            }
+            
+            return relations;
+        }
+
+        // 主题切换
+        let currentTheme = 'system';
+
+        function toggleTheme() {
+            const themeText = document.getElementById('themeText');
+            
+            if (currentTheme === 'system') {
+                currentTheme = 'dark';
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeText.textContent = '暗色模式';
+                localStorage.setItem('theme', 'dark');
+            } else if (currentTheme === 'dark') {
+                currentTheme = 'light';
+                document.documentElement.removeAttribute('data-theme');
+                themeText.textContent = '亮色模式';
+                localStorage.setItem('theme', 'light');
+            } else {
+                currentTheme = 'system';
+                themeText.textContent = '跟随系统';
+                localStorage.removeItem('theme');
+            }
+            
+            renderAll();
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                currentTheme = savedTheme;
+                if (savedTheme === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    document.getElementById('themeText').textContent = '暗色模式';
+                }
+            } else {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            }
+        }
+
+        // 渲染紧张度曲线
+        function renderTensionChart() {
+            const ctx = document.getElementById('tensionChart').getContext('2d');
+            const scenes = scriptData.scenes;
+            
+            if (window.tensionChartInstance) {
+                window.tensionChartInstance.destroy();
+            }
+            
+            const isDark = document.documentElement.hasAttribute('data-theme');
+            
+            window.tensionChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: scenes.map(s => `场景${s.id}`),
+                    datasets: [{
+                        label: '紧张度',
+                        data: scenes.map(s => s.tension),
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointHoverRadius: 10,
+                        pointBackgroundColor: scenes.map(s => 
+                            s.tension >= 7 ? '#8b5cf6' : '#f59e0b'
+                        ),
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#1e293b' : '#fff',
+                            titleColor: isDark ? '#f1f5f9' : '#1e293b',
+                            bodyColor: isDark ? '#94a3b8' : '#64748b',
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    const scene = scenes[context.dataIndex];
+                                    return [
+                                        `紧张度：${scene.tension}/10`,
+                                        `场景：${scene.name}`
+                                    ];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 10,
+                            grid: { color: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' },
+                            ticks: { 
+                                color: isDark ? '#94a3b8' : '#64748b',
+                                stepSize: 2,
+                                callback: function(value) { return value + '级'; }
+                            },
+                            title: {
+                                display: true,
+                                text: '紧张度',
+                                color: isDark ? '#94a3b8' : '#64748b'
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: isDark ? '#94a3b8' : '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 渲染人物关系网络
+        function renderNetworkGraph() {
+            const container = document.getElementById('networkContainer');
+            const isDark = document.documentElement.hasAttribute('data-theme');
+            
+            const nodes = new vis.DataSet(scriptData.characters.map(char => {
+                const appearanceCount = char.appearances.length;
+                const size = 18 + appearanceCount * 5;
+                
+                return {
+                    id: char.id,
+                    label: char.name,
+                    value: appearanceCount,
+                    color: {
+                        background: char.color,
+                        border: isDark ? '#334155' : '#e2e8f0',
+                        highlight: { background: char.color, border: '#f59e0b' }
+                    },
+                    font: {
+                        color: isDark ? '#f1f5f9' : '#1e293b',
+                        size: 14,
+                        bold: { color: '#f59e0b', size: 16 }
+                    },
+                    size: size,
+                    borderWidth: 3,
+                    shadow: { enabled: true, color: char.color, size: 12, x: 0, y: 0 }
+                };
+            }));
+            
+            const relations = calculateRelations();
+            const edges = new vis.DataSet(relations.map((rel, index) => {
+                return {
+                    id: index,
+                    from: rel.from,
+                    to: rel.to,
+                    value: rel.value,
+                    width: rel.value + 1,
+                    color: { color: isDark ? '#64748b' : '#94a3b8', highlight: '#f59e0b', hover: '#f59e0b' },
+                    smooth: { enabled: true, type: 'continuous' }
+                };
+            }));
+            
+            const options = {
+                nodes: { shape: 'dot', scaling: { min: 15, max: 40 } },
+                physics: {
+                    enabled: true,
+                    solver: 'forceAtlas2Based',
+                    forceAtlas2Based: { gravitationalConstant: -50, centralGravity: 0.01, springLength: 120, springConstant: 0.08 },
+                    stabilization: { iterations: 200 }
+                },
+                interaction: { hover: true, tooltipDelay: 200, hideEdgesOnDrag: false, navigationButtons: true }
+            };
+            
+            if (window.network) {
+                window.network.destroy();
+            }
+            
+            window.network = new vis.Network(container, { nodes, edges }, options);
+            
+            window.network.on('click', function(params) {
+                if (params.nodes.length > 0) {
+                    const nodeId = params.nodes[0];
+                    const character = scriptData.characters.find(c => c.id === nodeId);
+                    if (character) {
+                        alert(`【${character.name}】\n\n出场次数：${character.appearances.length} 次\n出场场景：场景 ${character.appearances.join('、')}`);
+                    }
+                }
+            });
+        }
+
+        function renderAll() {
+            renderTensionChart();
+            renderNetworkGraph();
+        }
+
+        if (window.matchMedia) {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                if (currentTheme === 'system') {
+                    if (e.matches) {
+                        document.documentElement.setAttribute('data-theme', 'dark');
+                    } else {
+                        document.documentElement.removeAttribute('data-theme');
+                    }
+                    renderAll();
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initTheme();
+            setTimeout(() => { renderAll(); }, 100);
+        });
+
+        let resizeTimeout;
+        window.addEventListener('resize', function() {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => { renderAll(); }, 250);
+        });
+    </script>
+    <script src="/static/global-script.js"></script>
+</body>
+</html>

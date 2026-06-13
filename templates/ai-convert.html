@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI转换 - 智能编剧协作空间</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+    <link rel="stylesheet" href="/static/global-styles.css">
+    <style>
+        /* AI转换页面特有样式 */
+        .content-area { 
+            flex: 1; 
+            display: flex; 
+            overflow: hidden; 
+            padding: 1.5rem; 
+            gap: 1.5rem; 
+        }
+
+        /* 左侧原文区 */
+        .original-text-area { 
+            width: 30%; 
+            background: var(--bg-text-area, #fefce8); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .text-header { 
+            padding: 1rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            transition: border-color 0.3s;
+        }
+        .text-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .text-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .text-btn { 
+            width: 32px;
+            height: 32px;
+            background: var(--hover-bg); 
+            border: 1px solid var(--border-color);
+            border-radius: 8px; 
+            color: var(--text-secondary); 
+            font-size: 0.85rem; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .text-btn:hover { 
+            background: var(--accent-color); 
+            color: white; 
+            border-color: var(--accent-color);
+        }
+        .text-btn.active { 
+            background: var(--accent-color); 
+            color: white; 
+            border-color: var(--accent-color);
+        }
+        .text-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+        .text-content { 
+            flex: 1; 
+            padding: 1.5rem; 
+            overflow-y: auto; 
+            font-family: 'Georgia', 'Times New Roman', serif; 
+            line-height: 1.8; 
+            font-size: 0.9rem; 
+            color: var(--text-primary);
+        }
+        .text-content h2 { 
+            font-size: 1.1rem; 
+            margin: 1.5rem 0 1rem; 
+            color: var(--accent-color); 
+            border-bottom: 1px solid var(--border-color); 
+            padding-bottom: 0.5rem;
+            transition: border-color 0.3s;
+        }
+        .text-content p { margin-bottom: 1rem; text-indent: 2rem; }
+        .text-content .highlight { 
+            background: rgba(245,158,11,0.3); 
+            padding: 2px 4px; 
+            border-radius: 4px; 
+        }
+        .chapter-marker { scroll-margin-top: 2rem; }
+
+        /* 中间剧本卡片区 */
+        .script-cards-area { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .cards-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .cards-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .cards-count { color: var(--text-muted); font-size: 0.85rem; }
+        .cards-grid { 
+            flex: 1; 
+            padding: 1.5rem; 
+            overflow-y: auto; 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
+            gap: 1.5rem; 
+        }
+        .scene-card { 
+            background: var(--bg-card); 
+            border: 1px solid var(--border-color);
+            border-radius: 12px; 
+            padding: 1.5rem; 
+            cursor: grab; 
+            transition: all 0.2s; 
+            position: relative;
+            box-shadow: var(--shadow-sm);
+        }
+        .scene-card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-2px);
+        }
+        .scene-card:active { cursor: grabbing; }
+        .scene-card.dragging { opacity: 0.5; transform: scale(0.98); }
+        .scene-title-input { 
+            width: 100%; 
+            background: transparent; 
+            border: none; 
+            color: var(--accent-color); 
+            font-size: 1rem; 
+            font-weight: 600; 
+            margin-bottom: 0.75rem; 
+            outline: none;
+        }
+        .scene-location { 
+            display: inline-block; 
+            padding: 0.25rem 0.75rem; 
+            background: rgba(59,130,246,0.15); 
+            color: #3b82f6; 
+            border-radius: 20px; 
+            font-size: 0.75rem; 
+            margin-bottom: 1rem; 
+        }
+        .scene-characters { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .char-avatar { 
+            width: 28px; 
+            height: 28px; 
+            background: linear-gradient(135deg, #8b5cf6, #6366f1); 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 0.75rem; 
+            font-weight: 600; 
+            color: white;
+        }
+        .scene-content { 
+            font-size: 0.85rem; 
+            color: var(--text-secondary); 
+            line-height: 1.6; 
+        }
+
+        /* 场景分析面板 */
+        .scene-analysis {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+            transition: border-color 0.3s;
+        }
+        .analysis-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            margin-bottom: 0.75rem;
+        }
+        .analysis-toggle:hover {
+            color: var(--accent-color);
+        }
+        .analysis-toggle svg {
+            width: 14px;
+            height: 14px;
+            transition: transform 0.3s;
+        }
+        .analysis-toggle.expanded svg {
+            transform: rotate(180deg);
+        }
+        .analysis-content {
+            display: none;
+        }
+        .analysis-content.expanded {
+            display: block;
+        }
+        
+        /* 情绪指标条 */
+        .tension-bar-container {
+            margin-bottom: 0.75rem;
+        }
+        .tension-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+        .tension-bar {
+            height: 6px;
+            background: var(--hover-bg);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .tension-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease, background 0.3s ease;
+        }
+        .tension-fill.low { background: linear-gradient(90deg, #22c55e, #84cc16); }
+        .tension-fill.medium { background: linear-gradient(90deg, #eab308, #f59e0b); }
+        .tension-fill.high { background: linear-gradient(90deg, #ef4444, #f97316); }
+        
+        /* 改进建议 */
+        .suggestions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .suggestion-item {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: var(--hover-bg);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+        .suggestion-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .suggestion-icon.warning { background: rgba(245,158,11,0.2); }
+        .suggestion-icon.success { background: rgba(34,197,94,0.2); }
+        .suggestion-icon.info { background: rgba(59,130,246,0.2); }
+        .suggestion-icon svg { width: 12px; height: 12px; }
+        .suggestion-content {
+            flex: 1;
+        }
+        .suggestion-title {
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.125rem;
+        }
+        .suggestion-text {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+        }
+
+        .edit-btn { 
+            position: absolute; 
+            right: 1rem; 
+            bottom: 1rem; 
+            width: 28px; 
+            height: 28px; 
+            background: var(--hover-bg); 
+            border-radius: 8px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+        }
+        .edit-btn:hover { background: var(--accent-color); }
+        .edit-btn svg { width: 14px; height: 14px; fill: var(--text-secondary); }
+        .edit-btn:hover svg { fill: white; }
+        .streaming-indicator { 
+            display: none; 
+            padding: 0.5rem; 
+            background: rgba(245,158,11,0.1); 
+            border-radius: 8px; 
+            margin-top: 0.5rem; 
+            font-size: 0.8rem; 
+            color: var(--accent-color); 
+        }
+        .streaming-indicator.active { display: block; }
+
+        /* 右侧面板容器 */
+        .right-panel {
+            width: 30%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 100%;
+        }
+
+        /* YAML编辑器 */
+        .yaml-editor-area { 
+            flex: 6; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .yaml-editor-area.collapsed {
+            flex: 0;
+            min-height: 60px;
+        }
+        .editor-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .editor-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .editor-status { font-size: 0.8rem; color: #22c55e; }
+        .editor-toggle {
+            width: 28px;
+            height: 28px;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .editor-toggle:hover {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .editor-toggle svg {
+            width: 16px;
+            height: 16px;
+            fill: var(--text-secondary);
+            transition: transform 0.3s;
+        }
+        .editor-toggle:hover svg {
+            fill: white;
+        }
+        .yaml-editor-area.collapsed .editor-toggle svg {
+            transform: rotate(180deg);
+        }
+        #editor-container { 
+            flex: 1; 
+            min-height: 0;
+        }
+
+        /* 改编日志面板 */
+        .changelog-panel { 
+            flex: 4; 
+            background: var(--bg-card); 
+            border-radius: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .changelog-panel.collapsed {
+            flex: 0;
+            min-height: 60px;
+        }
+        .changelog-header { 
+            padding: 1rem 1.5rem; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            transition: border-color 0.3s;
+        }
+        .changelog-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+        .changelog-toggle {
+            width: 28px;
+            height: 28px;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .changelog-toggle:hover {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .changelog-toggle svg {
+            width: 16px;
+            height: 16px;
+            fill: var(--text-secondary);
+            transition: transform 0.3s;
+        }
+        .changelog-toggle:hover svg {
+            fill: white;
+        }
+        .changelog-panel.collapsed .changelog-toggle svg {
+            transform: rotate(180deg);
+        }
+        .changelog-list { 
+            flex: 1; 
+            padding: 1rem 1.5rem; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 1rem; 
+        }
+        .log-item { 
+            display: flex; 
+            gap: 1rem; 
+            padding: 1rem; 
+            background: var(--hover-bg); 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+            border-left: 3px solid var(--accent-color);
+            position: relative;
+        }
+        .log-item:hover { 
+            background: var(--accent-color);
+            border-left-color: var(--accent-hover);
+        }
+        .log-item:hover .log-title,
+        .log-item:hover .log-time {
+            color: white;
+        }
+        .log-item.type-decision {
+            border-left-color: #3b82f6;
+        }
+        .log-item.type-decision:hover {
+            border-left-color: #2563eb;
+        }
+        .log-item.type-complete {
+            border-left-color: #22c55e;
+        }
+        .log-item.type-complete:hover {
+            border-left-color: #16a34a;
+        }
+        .log-content { flex: 1; min-width: 0; }
+        .log-title { font-size: 0.85rem; font-weight: 500; color: var(--text-primary); margin-bottom: 0.25rem; }
+        .log-time { font-size: 0.75rem; color: var(--text-muted); }
+        .log-item.new { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 开始生成按钮 */
+        .start-btn { 
+            padding: 0.75rem 1.5rem; 
+            background: linear-gradient(135deg, #f59e0b, #d97706); 
+            border: none; 
+            border-radius: 10px; 
+            color: white; 
+            font-weight: 500; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            gap: 0.5rem; 
+            transition: all 0.2s; 
+            font-size: 0.9rem;
+        }
+        .start-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(245,158,11,0.3); }
+        .start-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        /* 主题切换按钮 */
+        .theme-toggle {
+            padding: 0.5rem 1rem;
+            background: var(--hover-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            width: 100%;
+        }
+        .theme-toggle:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* AI景别分析按钮 */
+        .shot-analysis-btn {
+            position: absolute;
+            bottom: 1rem;
+            right: 3rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .shot-analysis-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+        }
+        .shot-analysis-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .shot-analysis-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+        
+        /* 景别分析结果 */
+        .shot-analysis-result {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border-radius: 12px;
+            border-left: 3px solid #6366f1;
+        }
+        .shot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .shot-title {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 0.9rem;
+        }
+        .model-badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+        .model-badge.deepseek {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+        }
+        .model-badge.openai {
+            background: linear-gradient(135deg, #10a37f, #065f46);
+            color: white;
+        }
+        .shot-warning {
+            font-size: 0.75rem;
+            color: #f59e0b;
+        }
+        .shot-body {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .shot-row {
+            display: flex;
+            gap: 1rem;
+        }
+        .shot-row .shot-section {
+            flex: 1;
+        }
+        .shot-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .shot-section.full-width {
+            flex: 1 1 100%;
+        }
+        .shot-label {
+            font-size: 0.75rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .shot-types {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .shot-tag {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            border: 1px solid;
+        }
+        .shot-emotion {
+            display: flex;
+            align-items: center;
+        }
+        .shot-transition {
+            font-size: 0.85rem;
+            color: #334155;
+            font-weight: 500;
+            padding: 0.25rem 0.5rem;
+            background: rgba(99, 102, 241, 0.1);
+            border-radius: 6px;
+            display: inline-block;
+            width: fit-content;
+        }
+        .shot-movement, .shot-angle, .shot-duration {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: #334155;
+        }
+        .shot-movement svg, .shot-angle svg, .shot-duration svg {
+            width: 16px;
+            height: 16px;
+            color: #6366f1;
+        }
+        .shot-reason {
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.6;
+            padding: 0.5rem;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+        }
+        .shot-loading {
+            font-size: 0.85rem;
+            color: #64748b;
+            text-align: center;
+            padding: 1rem;
+        }
+        .shot-error {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: #dc2626;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 1200px) {
+            .right-panel { display: none; }
+            .original-text-area { width: 40%; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 100; transform: translateX(-100%); }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .content-area { padding: 1rem; gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg></div>
+            <div class="sidebar-brand">IntelliScript</div>
+        </div>
+        <div class="sidebar-content">
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">功能</div>
+                <div class="sidebar-item" onclick="window.location.href='/dashboard'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                    <span>我的合集</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/import'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-3v3h-2v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                    <span>导入小说</span>
+                </div>
+                <div class="sidebar-item active">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    <span>AI转换</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/advisor'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+                    <span>编剧顾问</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">工具</div>
+                <div class="sidebar-item" onclick="window.location.href='/story-visualization'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                    <span>故事可视化</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/task-list'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                    <span>任务清单</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/cloud-sync'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+                    <span>云端同步</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-section-title">设置</div>
+                <div class="sidebar-item" onclick="window.location.href='/preferences'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.0-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>偏好设置</span>
+                </div>
+                <div class="sidebar-item" onclick="window.location.href='/help-center'">
+                    <svg class="sidebar-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                    <span>帮助中心</span>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-user">
+            <div class="user-avatar">D</div>
+            <div class="user-info">
+                <div class="user-name">demo</div>
+                <div class="user-role">创作者</div>
+            </div>
+        </div>
+        <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color);">
+            <button class="theme-toggle" onclick="toggleTheme()" id="themeToggle">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+                </svg>
+                <span id="themeText">切换主题</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <header class="topbar">
+            <h1 class="topbar-title">AI转换</h1>
+            <button class="start-btn" id="startBtn" onclick="startStreaming()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z"/></svg>
+                开始生成
+            </button>
+        </header>
+
+        <div class="content-area">
+            <!-- 左侧原文区 -->
+            <div class="original-text-area">
+                <div class="text-header">
+                    <div class="text-title">原文</div>
+                    <div class="text-actions">
+                        <button class="text-btn" id="highlightBtn" onclick="toggleHighlight()" title="显示高亮">
+                            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                        </button>
+                        <button class="text-btn" id="scrollBtn" onclick="scrollToChapter2()" title="滚动定位">
+                            <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="text-content" id="textContent">
+                    <h2 class="chapter-marker" id="chapter1">第一章：初入江湖</h2>
+                    <p>江湖风云变幻，英雄辈出。那一年，<span class="highlight-target">沈浪</span>年仅十七，背着一把锈迹斑斑的铁剑，独自踏上了前往<a class="highlight-target">金陵城</a>的路途。他的衣衫破旧，面容清瘦，但一双眼睛却亮如星辰，透露出与年龄不符的沉稳与坚毅。</p>
+                    <p>金陵城，江南第一繁华之地，<span class="highlight-target">秦淮河</span>畔灯火辉煌，画舫穿梭。沈浪站在城门口，望着这座传说中的城市，深深吸了一口气。他知道，从踏入这座城门开始，他的命运将彻底改变。</p>
+                    <p>城中人来人往，热闹非凡。沈浪漫无目的地走着，不知不觉来到了<a class="highlight-target">醉仙楼</a>前。这是金陵城最有名的酒楼，达官贵人、江湖豪侠都喜欢在此相聚。楼前的招牌在阳光下闪闪发光，"醉仙楼"三个大字苍劲有力。</p>
+                    
+                    <h2 class="chapter-marker" id="chapter2">第二章：酒楼奇遇</h2>
+                    <p>沈浪走进醉仙楼，找了个角落的位置坐下。店小二热情地迎上来："客官，要点什么？我们这里有上好的女儿红，还有招牌菜式<a class="highlight-target">松鼠鳜鱼</a>和<a class="highlight-target">水晶肴肉</a>。"</p>
+                    <p>"来一壶酒，两个小菜。"沈浪淡淡说道。他的目光在酒楼内扫过，注意到角落里坐着一位白衣女子。她独自一人，面前摆着一杯清茶，正静静地看着窗外。她的气质清冷，如同雪中寒梅，让人忍不住想多看几眼。</p>
+                    <p>突然，门口传来一阵喧哗。几个身穿锦衣的男子簇拥着一个肥胖的中年男人走了进来。那胖子面色红润，眼神嚣张，一看就不是善类。"掌柜的，把你们最好的包间腾出来！"其中一个跟班大声喊道。</p>
+                    <p>就在这时，<span class="highlight-target">白衣女子</span>突然站起身，目光冷冷地扫过那伙人。"这里不是你们撒野的地方。"她的声音不大，却带着一股不容置疑的威严。</p>
+                    
+                    <h2 class="chapter-marker" id="chapter3">第三章：拔剑出鞘</h2>
+                    <p>胖子愣了一下，随即哈哈大笑："哪里来的小娘子，敢管本大爷的事？识相的赶紧滚开，否则休怪本大爷不客气！"</p>
+                    <p>沈浪放下酒杯，缓缓站起身。他虽然年轻，但气势丝毫不弱。"这位姑娘说得对，这里是酒楼，不是你们闹事的地方。"他的声音平静，却带着一股力量。</p>
+                    <p>"你是什么东西？也敢来管本大爷？"胖子身后的一个打手猛地冲了过来，手中的长刀带着风声砍向沈浪。沈浪不慌不忙，侧身避开，同时一脚踹出，正中那打手的小腹。</p>
+                    <p>打斗一触即发。醉仙楼内的客人纷纷避让，桌椅板凳倒了一地。<span class="highlight-target">沈浪</span>手持铁剑，虽然剑法不算精妙，但胜在灵活多变。那伙人虽然人多势众，却一时奈何他不得。</p>
+                    <p>白衣女子站在一旁，静静地看着这场打斗。她的眼中闪过一丝惊讶，似乎没想到这个看似普通的少年竟然有如此身手。</p>
+                </div>
+            </div>
+
+            <!-- 中间剧本卡片区 -->
+            <div class="script-cards-area">
+                <div class="cards-header">
+                    <div class="cards-title">剧本场景</div>
+                    <div class="cards-count" id="sceneCount">共 3 个场景</div>
+                </div>
+                <div class="cards-grid" id="cardsGrid">
+                    <div class="scene-card" data-id="1">
+                        <input type="text" class="scene-title-input" value="场景1：城门外">
+                        <span class="scene-location">金陵城·城门外</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                        </div>
+                        <div class="scene-content">
+                            (镜头缓缓推进，展现金陵城雄伟的城门。阳光洒在古老的城墙上，斑驳陆离。)<br><br>
+                            <strong>沈浪</strong>：(背着铁剑，站在城门口，望着远方)终于到了...
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>3/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill low" style="width: 30%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon info">
+                                            <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">氛围营造</div>
+                                            <div class="suggestion-text">建议增加环境描写，烘托江湖气息</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon warning">
+                                            <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2V7h2v7z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">节奏偏慢</div>
+                                            <div class="suggestion-text">开场场景建议加快叙事节奏</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                        <!-- AI景别分析按钮 -->
+                        <button class="shot-analysis-btn" onclick="analyzeShotType(this)" data-scene-id="1">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"/>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                            </svg>
+                            <span>AI景别分析</span>
+                        </button>
+                        <!-- 景别分析结果 -->
+                        <div class="shot-analysis-result" id="shotResult-1"></div>
+                    </div>
+                    <div class="scene-card" data-id="2">
+                        <input type="text" class="scene-title-input" value="场景2：醉仙楼内">
+                        <span class="scene-location">醉仙楼·大堂</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                            <div class="char-avatar" title="神秘女子">女</div>
+                            <div class="char-avatar" title="王胖子">王</div>
+                        </div>
+                        <div class="scene-content">
+                            (醉仙楼内人声鼎沸，酒香四溢。沈浪坐在角落，白衣女子独自品茶。)<br><br>
+                            <strong>店小二</strong>：(热情地)客官，要点什么？<br>
+                            <strong>沈浪</strong>：一壶酒，两个小菜。
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>5/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill medium" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon success">
+                                            <svg viewBox="0 0 24 24" fill="#22c55e"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">人物出场自然</div>
+                                            <div class="suggestion-text">神秘女子的出场方式设计得当</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon info">
+                                            <svg viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">对话精简</div>
+                                            <div class="suggestion-text">建议精简店小二台词，加快节奏</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                        <!-- AI景别分析按钮 -->
+                        <button class="shot-analysis-btn" onclick="analyzeShotType(this)" data-scene-id="2">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"/>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                            </svg>
+                            <span>AI景别分析</span>
+                        </button>
+                        <!-- 景别分析结果 -->
+                        <div class="shot-analysis-result" id="shotResult-2"></div>
+                    </div>
+                    <div class="scene-card" data-id="3">
+                        <input type="text" class="scene-title-input" value="场景3：拔剑出鞘">
+                        <span class="scene-location">醉仙楼·大堂</span>
+                        <div class="scene-characters">
+                            <div class="char-avatar" title="沈浪">沈</div>
+                            <div class="char-avatar" title="神秘女子">女</div>
+                            <div class="char-avatar" title="王胖子">王</div>
+                        </div>
+                        <div class="scene-content">
+                            (王胖子带人闯入，与沈浪发生冲突，打斗开始。)<br><br>
+                            <strong>王胖子</strong>：(嚣张地)哪里来的小娘子，敢管本大爷的事？<br>
+                            <strong>沈浪</strong>：(平静地)这里是酒楼，不是你们闹事的地方。
+                        </div>
+                        <!-- 场景分析面板 -->
+                        <div class="scene-analysis">
+                            <div class="analysis-toggle" onclick="toggleAnalysis(this)">
+                                <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                                <span>场景分析与建议</span>
+                            </div>
+                            <div class="analysis-content">
+                                <!-- 紧张度指标 -->
+                                <div class="tension-bar-container">
+                                    <div class="tension-label">
+                                        <span>紧张度</span>
+                                        <span>8/10</span>
+                                    </div>
+                                    <div class="tension-bar">
+                                        <div class="tension-fill high" style="width: 80%"></div>
+                                    </div>
+                                </div>
+                                <!-- 改进建议 -->
+                                <div class="suggestions-list">
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon success">
+                                            <svg viewBox="0 0 24 24" fill="#22c55e"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">冲突设计成功</div>
+                                            <div class="suggestion-text">紧张感营造到位，冲突爆发自然</div>
+                                        </div>
+                                    </div>
+                                    <div class="suggestion-item">
+                                        <div class="suggestion-icon warning">
+                                            <svg viewBox="0 0 24 24" fill="#f59e0b"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2V7h2v7z"/></svg>
+                                        </div>
+                                        <div class="suggestion-content">
+                                            <div class="suggestion-title">动作描写</div>
+                                            <div class="suggestion-text">建议增加更详细的动作描写</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-btn" onclick="editScene(event)">
+                            <svg viewBox="0 0 24 24"><path d="M3 17.25V20h2.75L17.81 9.94l-2.75-2.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                        </div>
+                        <!-- AI景别分析按钮 -->
+                        <button class="shot-analysis-btn" onclick="analyzeShotType(this)" data-scene-id="3">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"/>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                            </svg>
+                            <span>AI景别分析</span>
+                        </button>
+                        <!-- 景别分析结果 -->
+                        <div class="shot-analysis-result" id="shotResult-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧面板 -->
+            <div class="right-panel">
+                <!-- YAML编辑器 -->
+                <div class="yaml-editor-area" id="yamlEditor">
+                    <div class="editor-header">
+                        <div>
+                            <div class="editor-title">YAML 结构</div>
+                            <div class="editor-status">已保存</div>
+                        </div>
+                        <button class="editor-toggle" onclick="toggleEditor()">
+                            <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        </button>
+                    </div>
+                    <div id="editor-container"></div>
+                </div>
+
+                <!-- 改编日志 -->
+                <div class="changelog-panel" id="changelogPanel">
+                    <div class="changelog-header">
+                        <div class="changelog-title">改编日志</div>
+                        <button class="changelog-toggle" onclick="toggleChangelog()">
+                            <svg viewBox="0 0 24 24"><path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/></svg>
+                        </button>
+                    </div>
+                    <div class="changelog-list" id="changelogList">
+                        <div class="log-item new">
+                            <div class="log-content">
+                                <div class="log-title">已生成场景3：拔剑出鞘</div>
+                                <div class="log-time">2分钟前</div>
+                            </div>
+                        </div>
+                        <div class="log-item type-decision">
+                            <div class="log-content">
+                                <div class="log-title">识别关键人物：沈浪、神秘女子、王胖子</div>
+                                <div class="log-time">5分钟前</div>
+                            </div>
+                        </div>
+                        <div class="log-item">
+                            <div class="log-content">
+                                <div class="log-title">已生成场景2：醉仙楼内</div>
+                                <div class="log-time">8分钟前</div>
+                            </div>
+                        </div>
+                        <div class="log-item type-complete">
+                            <div class="log-content">
+                                <div class="log-title">AI分析完成，识别3个关键场景</div>
+                                <div class="log-time">10分钟前</div>
+                            </div>
+                        </div>
+                        <div class="log-item">
+                            <div class="log-content">
+                                <div class="log-title">开始分析原文结构</div>
+                                <div class="log-time">12分钟前</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/static/global-script.js"></script>
+    <script>
+        // HTML转义函数，防止XSS攻击
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 从 sessionStorage 读取导入的小说数据
+        let novelAnalysis = null;
+        let novelFilename = null;
+        
+        // 页面加载时检查是否有导入的小说数据
+        window.addEventListener('DOMContentLoaded', async () => {
+            // 首先尝试从后端获取最新的小说数据
+            await fetchCurrentNovel();
+            
+            // 如果后端没有数据，再检查 sessionStorage
+            if (!novelAnalysis) {
+                const analysisData = sessionStorage.getItem('novelAnalysis');
+                const filenameData = sessionStorage.getItem('novelFilename');
+                
+                if (analysisData) {
+                    try {
+                        novelAnalysis = JSON.parse(analysisData);
+                        novelFilename = filenameData;
+                        console.log('📚 [DEBUG] 从 sessionStorage 读取小说数据');
+                    } catch (e) {
+                        console.error('📚 [DEBUG] sessionStorage 数据解析失败:', e);
+                        sessionStorage.removeItem('novelAnalysis');
+                        sessionStorage.removeItem('novelFilename');
+                    }
+                }
+            }
+            
+            if (novelAnalysis) {
+                // 显示导入的小说信息
+                showNovelInfo();
+            }
+        });
+        
+        // 从后端获取当前小说数据
+        async function fetchCurrentNovel() {
+            try {
+                const response = await fetch('/api/get-current-novel');
+                const result = await response.json();
+                
+                if (result.success && result.data) {
+                    novelAnalysis = result.data;
+                    novelFilename = result.filename;
+                    console.log('📚 [DEBUG] 从后端获取小说数据成功');
+                    
+                    // 更新 sessionStorage
+                    sessionStorage.setItem('novelAnalysis', JSON.stringify(novelAnalysis));
+                    sessionStorage.setItem('novelFilename', novelFilename);
+                } else {
+                    console.log('📚 [DEBUG] 后端没有当前小说数据');
+                }
+            } catch (error) {
+                console.error('📚 [DEBUG] 获取当前小说失败:', error);
+            }
+        }
+        
+        // 显示导入的小说信息
+        function showNovelInfo() {
+            if (!novelAnalysis) return;
+            
+            // 更新页面标题显示小说名称
+            const titleElement = document.querySelector('.topbar-title');
+            if (titleElement) {
+                titleElement.textContent = `AI转换 - ${novelAnalysis.title || novelFilename}`;
+            }
+            
+            // 在原文区域显示小说信息和内容
+            const textContent = document.querySelector('.text-content');
+            if (textContent) {
+                // 构建小说信息头部
+                let infoHtml = `
+                    <div style="padding: 1rem; background: rgba(245,158,11,0.1); border-radius: 8px; margin-bottom: 1rem;">
+                        <h3 style="font-size: 1.1rem; color: #f59e0b; margin-bottom: 0.5rem;">📚 ${novelAnalysis.title || '未知小说'}</h3>
+                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.25rem;">作者：${novelAnalysis.author || '未知'}</p>
+                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.25rem;">类型：${novelAnalysis.genre || '未分类'}</p>
+                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.25rem;">字数：约 ${novelAnalysis.word_count || 0} 字</p>
+                        ${novelAnalysis.characters && novelAnalysis.characters.length > 0 
+                            ? `<p style="font-size: 0.85rem; color: #64748b;">主要角色：${novelAnalysis.characters.slice(0, 5).join('、')}</p>` 
+                            : ''}
+                    </div>
+                `;
+                
+                // 如果有小说内容，显示实际内容
+                if (novelAnalysis.content) {
+                    // 限制显示的内容长度，避免页面过长
+                    const displayContent = novelAnalysis.content.length > 10000 
+                        ? novelAnalysis.content.substring(0, 10000) + '\n\n... (内容过长，已截断显示前10000字)'
+                        : novelAnalysis.content;
+                    
+                    infoHtml += `
+                        <div style="margin-top: 1rem; padding: 1rem; background: #f8fafc; border-radius: 8px; border-left: 3px solid #f59e0b;">
+                            <h4 style="font-size: 0.95rem; color: #475569; margin-bottom: 0.75rem; font-weight: 600;">📖 小说原文</h4>
+                            <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: inherit; font-size: 0.9rem; line-height: 1.6; color: #334155; margin: 0;">${escapeHtml(displayContent)}</pre>
+                        </div>
+                    `;
+                } else {
+                    infoHtml += `
+                        <div style="margin-top: 1rem;">
+                            <p style="color: #64748b; font-style: italic;">点击"开始生成"按钮，AI将自动分析小说内容并生成剧本场景...</p>
+                        </div>
+                    `;
+                }
+                
+                textContent.innerHTML = infoHtml;
+            }
+            
+            // 添加导入日志
+            const changelogList = document.getElementById('changelogList');
+            if (changelogList) {
+                const importLog = document.createElement('div');
+                importLog.className = 'log-item new type-complete';
+                importLog.innerHTML = `
+                    <div class="log-content">
+                        <div class="log-title">小说导入成功：${novelAnalysis.title || novelFilename}</div>
+                        <div class="log-time">刚刚</div>
+                    </div>
+                `;
+                changelogList.insertBefore(importLog, changelogList.firstChild);
+            }
+            
+            // 显示提示
+            showToast(`已加载小说：${novelAnalysis.title || novelFilename}`, 'success');
+        }
+        
+        // Toast 提示
+        function showToast(message, type = 'success') {
+            const existingToast = document.querySelector('.ai-convert-toast');
+            if (existingToast) existingToast.remove();
+            
+            const toast = document.createElement('div');
+            toast.className = 'ai-convert-toast';
+            toast.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="${type === 'success' ? '#22c55e' : '#dc2626'}">
+                    ${type === 'success' 
+                        ? '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>'
+                        : '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>'}
+                </svg>
+                <span>${message}</span>
+            `;
+            
+            toast.style.cssText = `
+                position: fixed;
+                top: 2rem;
+                right: 2rem;
+                padding: 1rem 1.5rem;
+                background: white;
+                border-radius: 12px;
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        // 场景分析切换
+        function toggleAnalysis(toggle) {
+            toggle.classList.toggle('expanded');
+            const content = toggle.nextElementSibling;
+            content.classList.toggle('expanded');
+        }
+
+        // 编辑器切换
+        function toggleEditor() {
+            const editor = document.getElementById('yamlEditor');
+            editor.classList.toggle('collapsed');
+        }
+
+        // 日志面板切换
+        function toggleChangelog() {
+            const panel = document.getElementById('changelogPanel');
+            panel.classList.toggle('collapsed');
+        }
+
+        // 高亮切换
+        function toggleHighlight() {
+            const btn = document.getElementById('highlightBtn');
+            btn.classList.toggle('active');
+            const targets = document.querySelectorAll('.highlight-target');
+            targets.forEach(el => el.classList.toggle('highlight'));
+        }
+
+        // 滚动到第二章
+        function scrollToChapter2() {
+            document.getElementById('chapter2')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // 编辑场景
+        function editScene(event) {
+            event.stopPropagation();
+            alert('编辑场景功能');
+        }
+
+        // AI景别分析
+        async function analyzeShotType(btn) {
+            console.log('🎬 [DEBUG] analyzeShotType 函数被调用');
+            
+            const sceneId = btn.dataset.sceneId;
+            console.log('🎬 [DEBUG] 场景ID:', sceneId);
+            
+            const card = btn.closest('.scene-card');
+            console.log('🎬 [DEBUG] 场景卡片:', card);
+            
+            const content = card.querySelector('.scene-content')?.textContent || '';
+            console.log('🎬 [DEBUG] 场景内容长度:', content.length);
+            console.log('🎬 [DEBUG] 场景内容预览:', content.substring(0, 100));
+            
+            const resultDiv = document.getElementById(`shotResult-${sceneId}`);
+            console.log('🎬 [DEBUG] 结果容器:', resultDiv);
+            
+            // 显示加载状态
+            btn.disabled = true;
+            btn.innerHTML = `
+                <svg class="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" stroke-dasharray="50" stroke-dashoffset="20"/>
+                </svg>
+                <span>分析中...</span>
+            `;
+            
+            resultDiv.innerHTML = '<div class="shot-loading">正在分析镜头景别...</div>';
+            resultDiv.style.display = 'block';
+            
+            try {
+                console.log('🎬 [DEBUG] 准备发送请求到 /api/analyze_scene');
+                
+                // 调用后端接口
+                const response = await fetch('/api/analyze_scene', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: content,
+                        scene_index: parseInt(sceneId)
+                    })
+                });
+                
+                console.log('🎬 [DEBUG] 响应状态:', response.status);
+                console.log('🎬 [DEBUG] 响应OK:', response.ok);
+                
+                const data = await response.json();
+                console.log('🎬 [DEBUG] 响应数据:', data);
+                
+                if (data.success && data.data) {
+                    console.log('🎬 [DEBUG] 分析成功，显示结果');
+                    displayShotAnalysis(resultDiv, data.data, data.warning);
+                } else {
+                    console.error('🎬 [DEBUG] 分析失败:', data.error);
+                    throw new Error(data.error || '分析失败');
+                }
+            } catch (error) {
+                console.error('🎬 [DEBUG] 景别分析失败:', error);
+                resultDiv.innerHTML = `
+                    <div class="shot-error">
+                        <svg viewBox="0 0 24 24" fill="#dc2626"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                        <span>分析失败：${error.message}</span>
+                    </div>
+                `;
+            } finally {
+                // 恢复按钮状态
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                    <span>AI景别分析</span>
+                `;
+            }
+        }
+
+        // 显示景别分析结果（新格式）
+        function displayShotAnalysis(container, data, warning) {
+            const shotTypeColors = {
+                '远景': '#6366f1',
+                '全景': '#8b5cf6',
+                '中景': '#f59e0b',
+                '近景': '#ef4444',
+                '特写': '#ec4899'
+            };
+            
+            const emotionColors = {
+                '紧张': '#ef4444',
+                '温馨': '#f59e0b',
+                '悬疑': '#8b5cf6',
+                '激昂': '#f97316',
+                '凄凉': '#94a3b8',
+                '轻松': '#22c55e',
+                '浪漫': '#ec4899',
+                '悲壮': '#dc2626',
+                '中性': '#64748b'
+            };
+            
+            // 构建景别标签
+            const shotTags = data.shot_types.map(type => {
+                const color = shotTypeColors[type] || '#64748b';
+                return `<span class="shot-tag" style="background: ${color}20; color: ${color}; border-color: ${color}40;">${type}</span>`;
+            }).join('');
+            
+            // 情绪基调颜色
+            const emotionColor = emotionColors[data.emotion] || '#64748b';
+            
+            // 模型标识
+            const modelBadge = data.model === 'deepseek' 
+                ? '<span class="model-badge deepseek">🤖 DeepSeek</span>' 
+                : data.model === 'openai' 
+                ? '<span class="model-badge openai">🤖 OpenAI</span>'
+                : '';
+            
+            let html = `
+                <div class="shot-header">
+                    <div class="shot-title">🎬 镜头脚本分析</div>
+                    ${modelBadge}
+                    ${warning ? `<div class="shot-warning">⚠️ ${warning}</div>` : ''}
+                </div>
+                <div class="shot-body">
+                    <div class="shot-row">
+                        <div class="shot-section">
+                            <div class="shot-label">推荐景别</div>
+                            <div class="shot-types">${shotTags}</div>
+                        </div>
+                        <div class="shot-section">
+                            <div class="shot-label">情绪基调</div>
+                            <div class="shot-emotion">
+                                <span style="background: ${emotionColor}20; color: ${emotionColor}; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 500;">${data.emotion || '中性'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shot-row">
+                        <div class="shot-section">
+                            <div class="shot-label">镜头运动</div>
+                            <div class="shot-movement">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 12H3M12 21V3"/>
+                                </svg>
+                                <span>${data.movement === '无' ? '固定镜头' : data.movement + '镜头'}</span>
+                            </div>
+                        </div>
+                        <div class="shot-section">
+                            <div class="shot-label">拍摄角度</div>
+                            <div class="shot-angle">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 19V5M5 12l7-7 7 7"/>
+                                </svg>
+                                <span>${data.angle || '平视'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shot-row">
+                        <div class="shot-section">
+                            <div class="shot-label">时长建议</div>
+                            <div class="shot-duration">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                                <span>${data.duration_suggestion || '约 5 秒'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    ${data.reasoning ? `
+                    <div class="shot-section full-width">
+                        <div class="shot-label">设计理由</div>
+                        <div class="shot-reason">${escapeHtml(data.reasoning)}</div>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // 开始生成
+        function startStreaming() {
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 8v4l3 3H9l3-3V8z"/></svg>生成中...';
+            
+            // 添加开始生成日志
+            const list = document.getElementById('changelogList');
+            const startLog = document.createElement('div');
+            startLog.className = 'log-item new';
+            startLog.innerHTML = '<div class="log-content"><div class="log-title">开始AI转换...</div><div class="log-time">刚刚</div></div>';
+            list.insertBefore(startLog, list.firstChild);
+            
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z"/></svg>开始生成';
+                
+                // 添加新日志
+                const newLog = document.createElement('div');
+                newLog.className = 'log-item new type-complete';
+                newLog.innerHTML = '<div class="log-content"><div class="log-title">AI生成完成</div><div class="log-time">刚刚</div></div>';
+                list.insertBefore(newLog, list.firstChild);
+                
+                showToast('剧本生成完成！', 'success');
+            }, 2000);
+        }
+
+        // 初始化编辑器
+        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            // 根据导入的小说生成初始 YAML 内容
+            let initialYaml = `scenes:
+  - id: 1
+    title: 场景1：城门外
+    location: 金陵城·城门外
+    characters:
+      - 沈浪
+    content: |
+      (镜头缓缓推进，展现金陵城雄伟的城门。)
+      沈浪：终于到了...
+
+  - id: 2
+    title: 场景2：醉仙楼内
+    location: 醉仙楼·大堂
+    characters:
+      - 沈浪
+      - 神秘女子
+      - 王胖子
+    content: |
+      (醉仙楼内人声鼎沸，酒香四溢。)
+      店小二：客官，要点什么？
+      沈浪：一壶酒，两个小菜。
+
+  - id: 3
+    title: 场景3：拔剑出鞘
+    location: 醉仙楼·大堂
+    characters:
+      - 沈浪
+      - 神秘女子
+      - 王胖子
+    content: |
+      (王胖子带人闯入，与沈浪发生冲突。)
+      王胖子：哪里来的小娘子，敢管本大爷的事？
+      沈浪：这里是酒楼，不是你们闹事的地方。`;
+            
+            // 如果有导入的小说数据，生成对应的初始内容
+            if (novelAnalysis) {
+                const characters = novelAnalysis.characters || ['主角'];
+                initialYaml = `# ${novelAnalysis.title || '小说'} 剧本
+# 类型：${novelAnalysis.genre || '未分类'}
+# 作者：${novelAnalysis.author || '未知'}
+
+scenes:
+  - id: 1
+    title: 场景1：开场
+    location: 待定
+    characters:
+${characters.slice(0, 3).map(c => `      - ${c}`).join('\n')}
+    content: |
+      (AI将根据小说内容自动生成场景描述...)
+      # 点击"开始生成"按钮开始转换`;
+            }
+            
+            const editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: initialYaml,
+                language: 'yaml',
+                theme: 'vs-dark',
+                minimap: { enabled: false },
+                fontSize: 12,
+                scrollBeyondLastLine: false,
+                automaticLayout: true
+            });
+        });
+        
+        // 添加动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
