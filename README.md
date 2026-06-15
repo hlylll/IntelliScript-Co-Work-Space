@@ -1,4 +1,4 @@
-https://cdn.jsdelivr.net/gh/hlylll/IntelliScript-Co-Work-Space@master/demo.mp4
+视频链接https://cdn.jsdelivr.net/gh/hlylll/IntelliScript-Co-Work-Space@master/demo.mp4
 <video src="https://cdn.jsdelivr.net/gh/hlylll/IntelliScript-Co-Work-Space@master/demo.mp4" controls width="800"></video>
 
 
